@@ -1,0 +1,107 @@
+<header>
+  <b>FLIGHT &nbsp; / &nbsp; NEGATIVE REFERENCE</b>
+  <h1>Control shapes to avoid</h1>
+  <p>
+    Change the silhouette and how the value is shown. Keep familiar keyboard and touch behaviour.
+  </p>
+</header>
+<section class="head">
+  <b>CONTROL</b><strong>Native HTML <small>Chromium</small></strong
+  ><strong>Angular Material <small>VERSION</small></strong>
+</section>
+<section>
+  <b>Level · 72%</b>
+  <div><input type="range" value="72" /></div>
+  <div>
+    <mat-slider><input matSliderThumb value="72" /></mat-slider>
+  </div>
+</section>
+<section>
+  <b>Disabled · 35%</b>
+  <div><input type="range" value="35" disabled /></div>
+  <div>
+    <mat-slider disabled><input matSliderThumb value="35" /></mat-slider>
+  </div>
+</section>
+<section>
+  <b>Switch</b>
+  <div>
+    <label><input type="checkbox" checked /> Spatial</label
+    ><label><input type="checkbox" /> Mute</label>
+  </div>
+  <div>
+    <mat-slide-toggle checked>Spatial</mat-slide-toggle><mat-slide-toggle>Mute</mat-slide-toggle>
+  </div>
+</section>
+<section>
+  <b>Checkbox</b>
+  <div>
+    <label><input type="checkbox" checked /> Music</label
+    ><label><input type="checkbox" /> Voice</label>
+  </div>
+  <div><mat-checkbox checked>Music</mat-checkbox><mat-checkbox>Voice</mat-checkbox></div>
+</section>
+<section>
+  <b>Single choice</b>
+  <div>
+    <label><input type="radio" name="mode" checked /> Stereo</label
+    ><label><input type="radio" name="mode" /> Mono</label>
+  </div>
+  <div>
+    <mat-radio-group value="a"
+      ><mat-radio-button value="a">Stereo</mat-radio-button
+      ><mat-radio-button value="b">Mono</mat-radio-button></mat-radio-group
+    >
+  </div>
+</section>
+<section>
+  <b>Mode</b>
+  <div><button>Game</button><button>Studio</button></div>
+  <div>
+    <mat-button-toggle-group value="a"
+      ><mat-button-toggle value="a">Game</mat-button-toggle
+      ><mat-button-toggle value="b">Studio</mat-button-toggle></mat-button-toggle-group
+    >
+  </div>
+</section>
+<section>
+  <b>Selection</b>
+  <div>
+    <select>
+      <option>Headphones</option>
+    </select>
+  </div>
+  <div>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic"
+      ><mat-label>Output</mat-label
+      ><mat-select value="a"
+        ><mat-option value="a">Headphones</mat-option></mat-select
+      ></mat-form-field
+    >
+  </div>
+</section>
+<section>
+  <b>Text input</b>
+  <div><input value="Night mix" /></div>
+  <div>
+    <mat-form-field subscriptSizing="dynamic"
+      ><mat-label>Preset</mat-label><input matInput value="Night mix"
+    /></mat-form-field>
+  </div>
+</section>
+<section>
+  <b>Progress</b>
+  <div><progress max="100" value="65"></progress></div>
+  <div><mat-progress-bar value="65"></mat-progress-bar></div>
+</section>
+<section>
+  <b>Actions</b>
+  <div><button>Apply</button><button>Reset</button><button disabled>Save</button></div>
+  <div>
+    <button mat-flat-button>Apply</button><button mat-stroked-button>Reset</button
+    ><button mat-flat-button disabled>Save</button>
+  </div>
+</section>
+<footer>
+  Native switch and mode examples use plain checkboxes and buttons. &nbsp; / &nbsp; No custom skins.
+</footer>

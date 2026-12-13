@@ -1,0 +1,261 @@
+:host {
+  display: block;
+}
+ui-game-surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 100svh;
+  --ui-gutter: clamp(16px, 5vw, 96px);
+  --ui-star-alpha: 0.66;
+  --ui-header: 68px;
+  --ui-bound: 660px;
+  --ui-depth: color-mix(in srgb, var(--ui-game-panel) 86%, transparent);
+  background: radial-gradient(ellipse at 55% 45%, var(--ui-game-panel), var(--ui-game-bg) 72%);
+}
+[data-mode='light'] {
+  --ui-star-alpha: 0.32;
+}
+[data-skin='flight'] .sky {
+  mask-image: linear-gradient(90deg, transparent, var(--ui-game-night) 85%);
+}
+.sky {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: var(--ui-star-alpha);
+}
+nav,
+.skins,
+nav a,
+button:not([uiGameAction]),
+.actions,
+.switches {
+  display: flex;
+  align-items: center;
+}
+nav {
+  height: var(--ui-header);
+  justify-content: space-between;
+  padding: 0 var(--ui-gutter);
+  background: var(--ui-depth);
+  border-bottom: 1px solid var(--ui-game-faint);
+}
+a,
+button:not([uiGameAction]) {
+  background: none;
+  border: 0;
+  color: var(--ui-game-muted);
+  font: 600 0.88rem var(--ui-game-type);
+  text-decoration: none;
+  cursor: pointer;
+  gap: 10px;
+  min-height: var(--ui-game-target);
+  padding: 0;
+}
+a:hover,
+button:not([uiGameAction]):hover {
+  color: var(--ui-game-ink);
+}
+.brand {
+  letter-spacing: 0.2em;
+  font-weight: 800;
+  color: var(--ui-game-ink);
+}
+.brand svg,
+.shuffle svg {
+  color: var(--ui-game-accent);
+}
+.skins {
+  gap: clamp(16px, 4vw, 54px);
+  height: 100%;
+}
+.skins a {
+  height: 100%;
+  position: relative;
+}
+[aria-current] {
+  color: var(--ui-game-ink);
+}
+[aria-current]:after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--ui-game-accent);
+  box-shadow: 0 0 14px var(--ui-game-halo);
+}
+button svg {
+  width: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+section {
+  box-sizing: border-box;
+  min-height: calc(100svh - var(--ui-header) - 1px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+form {
+  position: relative;
+  box-sizing: border-box;
+}
+h1 {
+  margin: 0;
+  text-transform: uppercase;
+}
+header {
+  margin-bottom: 22px;
+}
+ui-game-level {
+  margin-bottom: 7px;
+}
+.switches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  border-top: 1px solid var(--ui-game-faint);
+  padding: 12px 0;
+}
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 10px;
+}
+[role='status'] {
+  display: block;
+  height: 20px;
+  text-align: center;
+  margin-top: 6px;
+  color: var(--ui-game-muted);
+  font: 0.88rem var(--ui-game-type);
+}
+.flight {
+  padding: 42px 8vw;
+  position: relative;
+}
+.flight ui-game-panel {
+  width: min(43vw, 600px);
+}
+.flight header {
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--ui-game-line);
+}
+.flight header span,
+.shuffle {
+  font: 600 0.78rem var(--ui-game-mono);
+  letter-spacing: 0.19em;
+  text-transform: uppercase;
+  color: var(--ui-game-accent);
+}
+.flight h1 {
+  width: fit-content;
+  font:
+    900 clamp(52px, 6.5vw, 100px)/1.1 Arial,
+    sans-serif;
+  transform: skewX(-12deg) scaleX(1.25);
+  transform-origin: left;
+  letter-spacing: -0.05em;
+  margin: 8px 0 0;
+}
+.sigil {
+  align-items: center;
+  padding: 92px 22px 16px;
+}
+.sigil ui-game-panel {
+  width: min(100%, var(--ui-bound));
+}
+.sigil header {
+  text-align: center;
+}
+.sigil h1 {
+  font:
+    400 2.15rem Georgia,
+    serif;
+  letter-spacing: 0.32em;
+  padding-left: 0.32em;
+  text-shadow: 0 0 20px var(--ui-game-halo);
+}
+button.shuffle {
+  margin-top: 16px;
+  letter-spacing: 0.12em;
+  font: 600 0.8rem var(--ui-game-mono);
+}
+@media (max-width: 1100px) {
+  .flight {
+    padding-inline: 6vw;
+  }
+  .flight ui-game-panel {
+    width: 48vw;
+  }
+  .switches {
+    gap: 18px;
+  }
+}
+@media (max-width: 900px) {
+  .switches {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .flight ui-game-panel {
+    width: 56vw;
+  }
+}
+@media (max-width: 680px) {
+  .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  nav {
+    gap: 10px;
+  }
+  button.mode {
+    font-size: 0;
+    gap: 0;
+    justify-content: center;
+    width: 44px;
+  }
+  .mode svg {
+    width: 23px;
+  }
+  .flight {
+    padding: 34px 7vw;
+  }
+  .flight ui-game-panel {
+    width: 100%;
+  }
+  .flight h1 {
+    font-size: clamp(36px, 10vw, 60px);
+  }
+
+  .sigil {
+    padding: clamp(54px, 13vw, 84px) 13px 8px;
+  }
+  .sigil {
+    --ui-frame-padding: clamp(40px, 10vw, 64px) 22px 16px;
+  }
+  .sigil h1 {
+    font-size: 1.58rem;
+  }
+  .sigil header {
+    margin-bottom: 16px;
+  }
+  .actions {
+    gap: 4px;
+  }
+  .sigil .actions button {
+    padding: 0 24px;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
+  }
+
+  [role='status'] {
+    font-size: 0.8rem;
+  }
+}

@@ -1,3 +1,25 @@
-<h1>Demo harness</h1>
-<p data-testid="harness-ready">Library version {{ libraryVersion }}</p>
-<p><a routerLink="/catalog" data-testid="catalog-link">Spike catalog</a></p>
+<header>
+  <h1>Demo harness</h1>
+  <p data-testid="harness-ready">Library version {{ libraryVersion }}</p>
+</header>
+<section aria-label="Game controls">
+  <h2>Game controls</h2>
+  <div class="previews">
+    <ui-game-surface skin="sigil">
+      <a routerLink="/game/sigil">
+        <canvas uiMetal="crest" [seed]="7"></canvas>
+        <strong>Cybersigil</strong>
+        <span>Procedural chrome &nbsp; ↗</span>
+      </a>
+    </ui-game-surface>
+    <ui-game-surface skin="flight">
+      <a routerLink="/game/flight">
+        <i aria-hidden="true"></i>
+        <strong>Flight</strong>
+        <span>Orbital instruments &nbsp; ↗</span>
+      </a>
+    </ui-game-surface>
+  </div>
+  <a routerLink="/gantt">Gantt · Flights and video</a> &nbsp; · &nbsp;
+  <a routerLink="/catalog" data-testid="catalog-link">Spike catalog</a>
+</section>

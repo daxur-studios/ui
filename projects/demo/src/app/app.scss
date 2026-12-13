@@ -11,3 +11,9 @@
   right: 16px;
   z-index: 100;
 }
+.harness:has(demo-game, demo-gantt) {
+  padding: 0;
+}
+.harness:has(demo-game, demo-gantt) + .theme-overlay {
+  display: none;
+}

@@ -3,6 +3,8 @@ import { HomePage } from './home/home-page';
 
 export const routes: Routes = [
   { path: '', component: HomePage },
+  { path: 'gantt', loadComponent: () => import('./gantt/gantt-page').then((m) => m.GanttPage) },
+  { path: 'game/:skin', loadComponent: () => import('./game/game').then((m) => m.GamePage) },
   {
     path: 'spikes/slider-svg-spike',
     loadComponent: () =>

@@ -1,0 +1,80 @@
+@let sigil = skin() === 'sigil';
+<ui-game-surface [skin]="skin()" [mode]="mode()" [seed]="seed()">
+  <canvas #sky aria-hidden="true" class="sky"></canvas>
+  <nav aria-label="Preview controls">
+    <a class="brand" routerLink="/" aria-label="Demo home">
+      <svg width="31" height="26" viewBox="0 0 34 28" aria-hidden="true">
+        <path fill="currentColor" d="M0 27 15 1h5L5 27zm10 0L22 6l12 21H19l3-5h4l-4-7-7 12z" />
+      </svg>
+      DAXUR
+    </a>
+    <div class="skins">
+      <a
+        routerLink="/game/sigil"
+        queryParamsHandling="preserve"
+        [attr.aria-current]="sigil ? 'page' : null"
+        >Cybersigil</a
+      >
+      <a
+        routerLink="/game/flight"
+        queryParamsHandling="preserve"
+        [attr.aria-current]="!sigil ? 'page' : null"
+        >Flight</a
+      >
+    </div>
+    <button
+      class="mode"
+      type="button"
+      [attr.aria-label]="mode() === 'dark' ? 'Light mode' : 'Dark mode'"
+      (click)="changeMode()"
+    >
+      @if (mode() === 'dark') {
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3" /></svg
+        >Light mode
+      } @else {
+        <svg viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" /></svg>Dark mode
+      }
+    </button>
+  </nav>
+  <section [class.sigil]="sigil" [class.flight]="!sigil">
+    @if (!sigil) {
+      <demo-orbit />
+    }
+    <ui-game-panel>
+      <form [formGroup]="form" (ngSubmit)="apply()">
+        <header>
+          @if (!sigil) {
+            <span>System &nbsp; / &nbsp; Settings</span>
+          }
+          <h1>Audio</h1>
+        </header>
+        @for (row of levels; track row[0]) {
+          <ui-game-level
+            [label]="row[1]"
+            [flightStyle]="flightStyle()"
+            [formControlName]="row[0]"
+          />
+        }
+        <div class="switches">
+          <ui-game-switch label="Spatial audio" formControlName="spatial" />
+          <ui-game-switch label="Mute all" formControlName="mute" />
+        </div>
+        <div class="actions">
+          <button uiGameAction="secondary" type="button" (click)="reset()">Reset</button>
+          <button uiGameAction type="submit">Apply</button>
+        </div>
+        <span role="status">{{ message() }}</span>
+      </form>
+    </ui-game-panel>
+    @if (sigil) {
+      <button class="shuffle" type="button" (click)="shuffle()">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c5 0 7-12 12-12h3m-4-4 4 4-4 4" />
+        </svg>
+        New sigil &nbsp; / &nbsp; {{ seed() }}
+      </button>
+    }
+  </section>
+</ui-game-surface>

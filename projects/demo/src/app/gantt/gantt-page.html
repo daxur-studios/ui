@@ -1,0 +1,163 @@
+<main [class.light]="light()">
+  <nav>
+    <a routerLink="/" aria-label="Library home">
+      <svg viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M1 19 29 3 18 30l-4-10 9-11-12 10Z" fill="currentColor" />
+      </svg>
+      <b>Airside</b>
+    </a>
+    <button [attr.aria-pressed]="!video()" (click)="changeExample(false)">Flights</button>
+    <button [attr.aria-pressed]="video()" (click)="changeExample(true)">Video</button>
+    <button
+      class="theme"
+      [attr.aria-label]="light() ? 'Dark mode' : 'Light mode'"
+      (click)="light.set(!light())"
+    >
+      {{ light() ? '☾' : '☼' }}
+    </button>
+  </nav>
+  <section>
+    <header>
+      <div>
+        <small>{{ video() ? 'EDIT SUITE   /   25 FPS' : 'OPERATIONS   /   UTC' }}</small>
+        <h1>{{ video() ? 'Departure sequence' : 'Fleet schedule' }}</h1>
+      </div>
+      <div class="tools">
+        <button
+          class="ripple"
+          [attr.aria-pressed]="selecting()"
+          (click)="toggleSelect()"
+          title="Tap bars to select them, or use Ctrl or Cmd-click"
+        >
+          <svg viewBox="0 0 24 16" aria-hidden="true">
+            <path d="M2 4V1h4m12 0h4v3m0 8v3h-4M6 15H2v-3m5-5 4 4 6-6" /></svg
+          >Select
+        </button>
+        <button
+          class="ripple"
+          [attr.aria-pressed]="ripple()"
+          (click)="toggleRipple()"
+          title="Keep the gaps between linked bars when moving or trimming the end"
+        >
+          <svg viewBox="0 0 24 16" aria-hidden="true">
+            <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
+          >Ripple
+        </button>
+        <button class="undo" (click)="undo()" [disabled]="!history().length">↶ Undo</button>
+        <div class="group">
+          <button aria-label="Earlier" (click)="pan(-1)">‹</button>
+          <button title="Reset view" (click)="resetView()">{{ video() ? 'Start' : date() }}</button>
+          <button aria-label="Later" (click)="pan(1)">›</button>
+        </div>
+        <div class="group">
+          <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">−</button>
+          <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
+          <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">+</button>
+        </div>
+      </div>
+    </header>
+    <div class="panel">
+      <ui-gantt
+        [(start)]="start"
+        [rows]="rows()"
+        [bars]="bars()"
+        [guides]="guides()"
+        [links]="links()"
+        [sidebarTitle]="video() ? 'Track' : 'Aircraft'"
+        [sidebarWidth]="compact() ? 88 : sidebar"
+        [laneHeight]="76"
+        [tick]="tick()"
+        [snap]="step()"
+        [edgeSnap]="edgeRadius"
+        [selection]="selection()"
+        (selectionChange)="selection.set($event); notice.set('')"
+        [selecting]="selecting()"
+        [scale]="scale()"
+        [formatTime]="time()"
+        [rowTemplate]="resource"
+        [barTemplate]="content"
+        [linkMode]="ripple() ? 'ripple' : video() ? 'visual' : 'validate'"
+        (blocked)="notice.set(describe($event))"
+        (activate)="inspect($event)"
+        (edit)="apply($event)"
+        (previewChange)="preview.set($event)"
+        (windowChange)="current.set($event)"
+      />
+      <div class="strip">
+        @if (count()) {
+          <button class="clear" aria-label="Clear selection" (click)="clearGroup()">
+            {{ count() }} selected &nbsp; ×
+          </button>
+        } @else if (video()) {
+          <span>Video</span><span class="audio">Audio</span><span class="service">Effects</span>
+        } @else {
+          <span>Flight</span><span class="standby">Standby</span
+          ><span class="service">Service</span>
+        }
+        <output aria-live="polite">
+          @if (preview(); as p) {
+            {{ describe(p) }}
+          } @else if (!notice() && (selecting() || count())) {
+            {{ count() ? 'Drag a selected bar to move the group' : 'Tap bars to select them' }}
+          } @else {
+            {{ notice() || 'Snap · ' + step() + (video() ? ' frame' : ' min') }}
+          }
+        </output>
+      </div>
+    </div>
+    <footer>
+      Drag to move · Pull an edge to trim ·
+      {{ selecting() ? 'Tap to select' : 'Click for details' }}
+      <span>Ctrl / ⌘ + click to select · Hold Alt to skip edge snapping</span>
+    </footer>
+  </section>
+
+  <ng-template #resource let-row>
+    <div class="resource">
+      <b>{{ row.label }}</b
+      ><span>{{ row.detail }}</span>
+    </div>
+  </ng-template>
+  <ng-template #content let-item let-width="width" let-preview="preview">
+    <span class="segment" [class]="item.kind" [class.preview]="preview">
+      @if (width >= 52) {
+        <b>{{ width >= 105 ? item.label : item.code }}</b>
+        @if (width >= 128) {
+          <span>{{ time()(item.start) }} – {{ time()(item.end) }}</span>
+        }
+        @if (width >= 195) {
+          <em>{{ item.code }}</em>
+        }
+        @if (!item.movable && width >= 145) {
+          <svg viewBox="0 0 16 16" aria-label="Locked">
+            <path
+              d="M5 7V5a3 3 0 0 1 6 0v2M3 7h10v7H3z"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            />
+          </svg>
+        }
+      }
+    </span>
+  </ng-template>
+
+  <dialog #details aria-labelledby="name" (close)="selected.set(null)">
+    @if (selected(); as s) {
+      <small>{{ s.code }} &nbsp; / &nbsp; {{ s.row }}</small>
+      <h2 id="name">{{ s.label }}</h2>
+      <b
+        >{{ time()(s.start) }} – {{ time()(s.end) }} · {{ s.end - s.start
+        }}{{ video() ? ' frames' : ' min' }}</b
+      >
+      <p>
+        {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
+        @if (s.resizable) {
+          Hold Alt to trim the start or Shift to trim the end.
+        }
+      </p>
+      <button (click)="focusBar(s)">Zoom to selection</button>
+      <button (click)="details.close()">Close</button>
+    }
+  </dialog>
+</main>

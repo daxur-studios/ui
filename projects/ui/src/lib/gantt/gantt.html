@@ -1,0 +1,159 @@
+<div
+  #scrollport
+  class="viewport"
+  tabindex="0"
+  role="region"
+  aria-label="Timeline"
+  (scroll)="scroll()"
+  (keydown.escape)="escape()"
+>
+  <div
+    class="space"
+    [style.width.px]="scrollWidth + width() + sidebarWidth()"
+    [style.height.px]="header + layout().height * laneHeight()"
+  >
+    <div
+      class="stage"
+      [style.width.px]="width() + sidebarWidth()"
+      [style.height.px]="height() + header"
+    >
+      <div class="corner" [style.width.px]="sidebarWidth()" [style.height.px]="header">
+        {{ sidebarTitle() }}
+      </div>
+      <div class="sidebar" [style.width.px]="sidebarWidth()" [style.top.px]="header">
+        @for (track of tracks(); track track.row.id) {
+          <div
+            class="label"
+            [style.top.px]="rowTop(track.first)"
+            [style.height.px]="track.lanes.length * laneHeight()"
+          >
+            @if (rowTemplate(); as tpl) {
+              <ng-container
+                [ngTemplateOutlet]="tpl"
+                [ngTemplateOutletContext]="{ $implicit: track.row }"
+              />
+            } @else {
+              {{ track.row.label }}
+            }
+          </div>
+        }
+      </div>
+      <div class="axis" [style.left.px]="sidebarWidth()" [style.height.px]="header">
+        @for (t of ticks(); track t.time) {
+          <span [style.left.px]="t.x">{{ t.label }}</span>
+        }
+      </div>
+      <div class="plot" [style.top.px]="header" [style.left.px]="sidebarWidth()">
+        @for (t of ticks(); track t.time) {
+          <i class="grid" [style.left.px]="t.x"></i>
+        }
+        @for (track of tracks(); track track.row.id) {
+          <div
+            class="row"
+            [style.top.px]="rowTop(track.first)"
+            [style.height.px]="track.lanes.length * laneHeight()"
+          ></div>
+        }
+        @for (g of bands(); track $index) {
+          <div
+            class="guide"
+            [class.range]="g.end !== undefined"
+            [style.left.px]="g.x"
+            [style.width.px]="g.width"
+            [attr.title]="g.label"
+          >
+            <span>{{ g.label }}</span>
+          </div>
+        }
+        <svg aria-hidden="true">
+          @for (p of paths(); track p.link) {
+            <path [attr.d]="p.d" />
+          }
+        </svg>
+        @let snapTime = preview()?.snapTime;
+        @if (snapTime !== undefined) {
+          <i class="magnet" [style.left.px]="x(snapTime)"></i>
+        }
+        @for (item of barsInView(); track item.bar.id) {
+          @let b = item.bar;
+          <button
+            type="button"
+            class="bar"
+            [attr.data-id]="b.id"
+            [attr.aria-pressed]="selection() === null ? null : selected().has(b.id)"
+            [attr.data-kind]="b.kind"
+            [attr.aria-label]="item.label"
+            [title]="item.label"
+            [class.point]="b.end === b.start"
+            [class.movable]="b.movable"
+            [class.source]="sources().has(b.id)"
+            [style.left.px]="item.x"
+            [style.top.px]="item.y"
+            [style.width.px]="item.width"
+            [style.height.px]="item.height"
+            (click)="click($event, b)"
+            (keydown)="key($event, b)"
+            (pointerdown)="begin($event, b, item.lane)"
+            (pointermove)="move($event)"
+            (pointerup)="finish($event)"
+            (pointercancel)="cancel()"
+            (lostpointercapture)="cancel()"
+          >
+            @if (barTemplate(); as tpl) {
+              <ng-container
+                [ngTemplateOutlet]="tpl"
+                [ngTemplateOutletContext]="{ $implicit: b, width: item.width, preview: false }"
+              />
+            } @else {
+              {{ b.label }}
+            }
+            @if (b.resizable && item.width >= handleWidth && b.end > b.start) {
+              @if (item.left) {
+                <i data-edge="start"></i>
+              }
+              @if (item.right) {
+                <i data-edge="end"></i>
+              }
+            }
+          </button>
+        }
+        @if (preview(); as p) {
+          <div class="proposal" [class.invalid]="!!p.conflict" aria-hidden="true">
+            @for (g of ghosts(); track g.bar.id) {
+              <div
+                class="bar ghost"
+                [attr.data-preview]="g.bar.id"
+                [class.linked]="
+                  g.bar.id !== p.before.id && !(p.groupSize && selected().has(g.bar.id))
+                "
+                [style.left.px]="g.x"
+                [style.top.px]="g.y"
+                [style.width.px]="g.width"
+                [style.height.px]="g.height"
+              >
+                @if (barTemplate(); as tpl) {
+                  <ng-container
+                    [ngTemplateOutlet]="tpl"
+                    [ngTemplateOutletContext]="{ $implicit: g.bar, width: g.width, preview: true }"
+                  />
+                } @else {
+                  {{ g.bar.label }}
+                }
+              </div>
+            }
+            <svg>
+              @for (g of ghosts(); track g.bar.id) {
+                <path
+                  [attr.d]="g.d"
+                  [class.linked]="
+                    g.bar.id !== p.before.id && !(p.groupSize && selected().has(g.bar.id))
+                  "
+                />
+              }
+            </svg>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

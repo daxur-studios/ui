@@ -1,0 +1,35 @@
+@mixin night {
+  --ui-page: #0d121c;
+  --ui-surface: #131b28;
+  --ui-surface-raised: #192332;
+  --ui-border: #293445;
+  --ui-text: #edf3ff;
+  --ui-muted: #9bacc3;
+  --ui-accent: #66dfcf;
+  --ui-sky: #91cbff;
+  --ui-purple: #c6a7ff;
+  --ui-gold: #f7c777;
+  --ui-mint: #68d9bf;
+  --ui-link: #85a6c6;
+  --ui-gantt-guide: #ff816f;
+  --ui-hover: #ffffff15;
+  --ui-rule: 1px solid var(--ui-border);
+  --ui-space: 18px;
+  --ui-radius: 7px;
+}
+@mixin day {
+  --ui-page: #f1f5f9;
+  --ui-surface: #fff;
+  --ui-surface-raised: #f5f8ff;
+  --ui-border: #dbe2ee;
+  --ui-text: #192c43;
+  --ui-muted: #526780;
+  --ui-accent: #006c67;
+  --ui-sky: #0f518f;
+  --ui-purple: #6835aa;
+  --ui-gold: #824700;
+  --ui-mint: #00644c;
+  --ui-link: #54759b;
+  --ui-gantt-guide: #b93424;
+  --ui-hover: #7ea3bc29;
+}

@@ -1,0 +1,20 @@
+@use '../styles/game-tokens' as game;
+
+:host {
+  display: block;
+  color-scheme: dark;
+  @include game.defaults;
+  color: var(--ui-game-ink);
+  background: var(--ui-game-bg);
+  font-family: var(--ui-game-type);
+}
+:host([data-skin='sigil']) {
+  @include game.sigil;
+}
+:host([data-mode='light']) {
+  color-scheme: light;
+  @include game.light;
+}
+:host([data-skin='sigil'][data-mode='light']) {
+  @include game.pearl;
+}

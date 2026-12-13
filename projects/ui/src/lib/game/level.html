@@ -1,0 +1,36 @@
+@let sigil = surface.skin() === 'sigil';
+<label [class.sigil]="sigil" [class.locked]="isDisabled()">
+  <span>{{ label() }}</span
+  ><b aria-hidden="true">{{ level() }}%</b>
+  <span class="rail">
+    @if (sigil) {
+      <canvas uiMetal="rail" [seed]="surface.seed()"></canvas>
+    }
+    <span class="travel" [style.--ui-level]="level() + '%'">
+      @if (sigil) {
+        <span class="track"></span>
+        <span class="handle">
+          <canvas uiMetal="gem"></canvas>
+        </span>
+      } @else {
+        <ui-flight-dip [variant]="flightStyle()" [level]="level()" />
+      }
+      <input
+        type="range"
+        min="0"
+        max="100"
+        step="1"
+        [value]="level()"
+        [attr.aria-label]="label()"
+        [attr.aria-valuetext]="level() + '%'"
+        [disabled]="isDisabled()"
+        [class.touching]="touching()"
+        (touchstart)="touching.set(true)"
+        (touchend)="touching.set(false)"
+        (touchcancel)="touching.set(false)"
+        (input)="edit($event)"
+        (blur)="markTouched()"
+      />
+    </span>
+  </span>
+</label>

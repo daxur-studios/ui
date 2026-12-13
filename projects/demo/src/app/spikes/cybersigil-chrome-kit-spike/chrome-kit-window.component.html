@@ -5,7 +5,7 @@
   [style.margin-top.px]="scene()?.overhang ?? 0"
 >
   @if (scene(); as s) {
-    <svg class="chrome" [attr.viewBox]="viewBox()" aria-hidden="true" focusable="false">
+    <svg data-spike-ready="true" class="chrome" [attr.viewBox]="viewBox()" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient [attr.id]="nodeGradientId" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" class="stop-light" />

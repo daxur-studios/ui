@@ -1,0 +1,7 @@
+@if (surface.skin() === 'sigil') {
+  @for (pos of corners; track pos) {
+    <canvas uiMetal="corner" [class]="pos" [seed]="surface.seed()"></canvas>
+  }
+  <canvas uiMetal="crest" [seed]="surface.seed()"></canvas>
+}
+<ng-content />

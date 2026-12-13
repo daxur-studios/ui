@@ -1,0 +1,223 @@
+@use 'sass:map';
+@use '../styles/tokens';
+
+:host {
+  @each $name in surface, surface-raised, border, muted, text, accent, font-small, space,
+    space-small, radius
+  {
+    --_ui-#{$name}: var(--ui-#{$name}, #{map.get(tokens.$defaults, $name)});
+  }
+  --_ui-grid: 1px solid var(--ui-gantt-grid, var(--_ui-border));
+  --_ui-link: var(--ui-gantt-link, var(--_ui-accent));
+  --_ui-ghost: var(--ui-gantt-preview, var(--_ui-accent));
+  display: block;
+  height: var(--ui-gantt-height, 24rem);
+  min-width: 0;
+  color: var(--_ui-text);
+  background: var(--_ui-surface);
+  font-size: var(--_ui-font-small);
+}
+* {
+  box-sizing: border-box;
+}
+.viewport {
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+}
+.stage {
+  position: sticky;
+  top: 0;
+  left: 0;
+  overflow: clip;
+  user-select: none;
+}
+.sidebar,
+.plot,
+.axis,
+.corner,
+.proposal,
+svg {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.axis,
+.corner,
+.label,
+.row {
+  border-bottom: var(--_ui-grid);
+}
+.sidebar,
+.corner {
+  border-right: var(--_ui-grid);
+}
+.axis,
+.corner {
+  color: var(--_ui-muted);
+  background: var(--ui-gantt-axis, var(--_ui-surface-raised));
+}
+.axis span,
+.corner,
+.label {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.label,
+.row {
+  position: absolute;
+  width: 100%;
+}
+.label,
+.corner {
+  padding-inline: var(--ui-gantt-padding, var(--_ui-space));
+  overflow: hidden;
+}
+.axis span {
+  position: absolute;
+  height: 100%;
+  padding-left: var(--_ui-space-small);
+  border-left: var(--_ui-grid);
+  font-variant-numeric: tabular-nums;
+}
+.grid,
+.guide {
+  position: absolute;
+  height: 100%;
+  border-left: var(--_ui-grid);
+}
+.guide {
+  color: var(--ui-gantt-guide, var(--_ui-accent));
+  border-left: 2px solid currentColor;
+}
+.guide span {
+  position: absolute;
+  padding-inline: var(--_ui-space-small);
+  white-space: nowrap;
+  font-size: var(--ui-gantt-guide-size, 10px);
+}
+.range {
+  background: var(--ui-gantt-range, color-mix(in srgb, currentColor 8%, transparent));
+  border-inline: var(--_ui-grid);
+}
+svg {
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  stroke: var(--_ui-link);
+  stroke-width: var(--ui-gantt-link-width, 1.6);
+  fill: none;
+}
+.bar {
+  position: absolute;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  cursor: pointer;
+  border-radius: var(--ui-gantt-radius, var(--_ui-radius));
+  border: var(--ui-gantt-border, 1px solid var(--_ui-link));
+  font: inherit;
+  color: var(--ui-gantt-ink, var(--_ui-text));
+  background: var(--ui-gantt-fill, var(--_ui-surface-raised));
+  padding: var(--ui-gantt-bar-padding, 0);
+  text-align: inherit;
+}
+.bar:focus-visible,
+.bar:hover {
+  outline: 2px solid var(--_ui-link);
+  outline-offset: -2px;
+  z-index: 1;
+}
+.bar.point {
+  background: var(--ui-gantt-guide, var(--_ui-accent));
+  color: transparent;
+}
+.movable {
+  cursor: grab;
+  touch-action: none;
+}
+.movable:active {
+  cursor: grabbing;
+}
+[data-edge] {
+  position: absolute;
+  inset-block: 0;
+  width: var(--ui-gantt-handle, 10px);
+  cursor: ew-resize;
+  touch-action: none;
+}
+[data-edge='start'] {
+  left: 0;
+}
+[data-edge='end'] {
+  right: 0;
+}
+.bar:hover [data-edge]::after,
+.bar:focus-visible [data-edge]::after {
+  content: '';
+  position: absolute;
+  inset: 30% 42%;
+  background: currentColor;
+}
+.source {
+  opacity: var(--ui-gantt-dim, 0.55);
+}
+.proposal {
+  pointer-events: none;
+  z-index: 2;
+}
+.proposal:not(.invalid) .linked {
+  --_ui-ghost: var(--ui-gantt-linked, var(--_ui-link));
+  stroke: var(--_ui-ghost);
+}
+.invalid {
+  --_ui-ghost: var(--ui-gantt-invalid, Mark);
+}
+.ghost {
+  border: 2px dashed var(--_ui-ghost);
+  color: var(--_ui-ghost);
+  background: var(--_ui-surface);
+}
+.proposal svg {
+  stroke: var(--_ui-ghost);
+  stroke-dasharray: 6 4;
+  animation: flow var(--ui-gantt-speed, 600ms) linear infinite;
+  stroke-width: 2;
+}
+@keyframes flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposal svg {
+    animation: none;
+  }
+}
+
+.bar[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 1px var(--_ui-surface),
+    0 0 0 3px var(--ui-gantt-selected, var(--_ui-text));
+  z-index: 1;
+}
+.magnet {
+  position: absolute;
+  height: 100%;
+  color: var(--ui-gantt-magnet, var(--_ui-ghost));
+  border-left: 2px solid currentColor;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.magnet::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: currentColor;
+}

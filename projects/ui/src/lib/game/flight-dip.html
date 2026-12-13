@@ -1,0 +1,56 @@
+<svg viewBox="0 -24 600 48" preserveAspectRatio="none" focusable="false">
+  <defs>
+    <linearGradient [attr.id]="id + '-rail'" gradientUnits="userSpaceOnUse" x1="-96" x2="96">
+      <stop stop-color="var(--ui-dip-high)" />
+      <stop offset=".36" stop-color="var(--ui-dip-high)" />
+      <stop offset=".48" stop-color="var(--ui-dip-hot)" />
+      <stop offset=".52" stop-color="var(--ui-dip-hot)" />
+      <stop offset=".66" stop-color="var(--ui-dip-low)" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + '-metal'" x1=".22" y1="0" x2=".8" y2=".91">
+      <stop stop-color="var(--ui-dip-bright)" />
+      <stop offset=".35" stop-color="var(--ui-dip-face)" />
+      <stop offset=".65" stop-color="var(--ui-dip-shadow)" />
+      <stop offset="1" stop-color="var(--ui-dip-core)" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + '-cool'" x1=".22" y1="0" x2=".8" y2=".91">
+      <stop stop-color="var(--ui-dip-ice)" />
+      <stop offset=".35" stop-color="var(--ui-dip-steel)" />
+      <stop offset=".65" stop-color="var(--ui-dip-slate)" />
+      <stop offset="1" stop-color="var(--ui-dip-core)" />
+    </linearGradient>
+    <linearGradient [attr.id]="id + '-accent'" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="var(--ui-dip-flare)" />
+      <stop offset=".39" stop-color="var(--ui-dip-hot)" />
+      <stop offset="1" stop-color="var(--ui-dip-ember)" />
+    </linearGradient>
+  </defs>
+  @if (variant() === 'fold') {
+    <g [attr.transform]="bend()">
+      <path d="M-696 -13 H-20" stroke="var(--ui-dip-high)" />
+      <path d="M20 13 H696" stroke="var(--ui-dip-low)" />
+      <path d="M-28 -15 H-15 L28 15 H15 Z" [attr.fill]="'url(#' + id + '-accent)'" />
+    </g>
+  } @else {
+    <path
+      [attr.transform]="bend()"
+      d="M-696 -13 H-96 C-32 -13 32 13 96 13 H696"
+      [attr.stroke]="'url(#' + id + '-rail)'"
+    />
+    @if (variant() !== 'glide') {
+      @for (station of stations(); track station) {
+        @let fin = profile(station);
+        <ellipse
+          [attr.cx]="station * pitch"
+          [attr.cy]="fin.y"
+          [attr.rx]="fin.rx"
+          [attr.ry]="fin.ry"
+          [style.--ui-tilt]="fin.tilt"
+          [attr.fill]="
+            'url(#' + id + (station === level() ? '-accent)' : station % 2 ? '-cool)' : '-metal)')
+          "
+        />
+      }
+    }
+  }
+</svg>

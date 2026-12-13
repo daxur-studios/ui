@@ -1,0 +1,78 @@
+/* Use a local sans fallback when the stock theme's Roboto is unavailable offline. */
+@font-face {
+  font-family: Roboto;
+  src: local('Roboto'), local('Arial');
+}
+html {
+  color-scheme: light dark;
+  --line: color-mix(in srgb, CanvasText 18%, transparent);
+  --muted: color-mix(in srgb, CanvasText 70%, Canvas);
+}
+body {
+  margin: 0;
+  color: CanvasText;
+  background: Canvas;
+  font:
+    16px 'Segoe UI',
+    sans-serif;
+}
+reference-sheet {
+  display: block;
+  padding: 32px 40px 26px;
+}
+header b,
+.head b {
+  font-size: 13px;
+  letter-spacing: 2px;
+}
+h1 {
+  font-size: 34px;
+  letter-spacing: -1px;
+  margin: 5px 0;
+}
+p,
+footer,
+small {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 400;
+}
+p {
+  margin: 0 0 24px;
+}
+section {
+  display: grid;
+  grid-template-columns: 18% 37% 45%;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  min-height: 76px;
+}
+.head {
+  border-block: 2px solid CanvasText;
+  min-height: 54px;
+  font-size: 19px;
+}
+small {
+  margin-left: 8px;
+}
+section > div {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+section > b {
+  font-weight: 600;
+}
+section > div:last-child {
+  padding-right: 32px;
+}
+section > div > input[type='range'],
+section > div > mat-slider,
+section > div > mat-progress-bar,
+progress {
+  width: 82%;
+}
+footer {
+  margin-top: 20px;
+  font-size: 14px;
+}

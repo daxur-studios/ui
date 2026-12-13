@@ -1,0 +1,363 @@
+@use './palette';
+:host {
+  display: block;
+}
+main {
+  @include palette.night;
+  color-scheme: dark;
+  background: var(--ui-page);
+  color: var(--ui-text);
+  min-height: 100dvh;
+  font:
+    14px 'Segoe UI',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main.light {
+  @include palette.day;
+  color-scheme: light;
+}
+* {
+  box-sizing: border-box;
+}
+nav,
+nav a,
+header,
+.tools,
+.group,
+.strip,
+.strip > span,
+footer {
+  display: flex;
+  align-items: center;
+}
+nav,
+header,
+footer,
+.strip {
+  gap: var(--ui-space);
+  flex-wrap: wrap;
+}
+nav {
+  height: 64px;
+  padding-inline: 5%;
+  border-bottom: var(--ui-rule);
+  background: var(--ui-surface);
+}
+nav a {
+  color: inherit;
+  text-decoration: none;
+  gap: 8px;
+  font-size: 18px;
+  letter-spacing: -0.6px;
+  margin-right: 3%;
+}
+nav svg {
+  width: 29px;
+  color: var(--ui-accent);
+}
+button {
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  color: inherit;
+  background: none;
+  border: none;
+  min-height: 38px;
+  min-width: 34px;
+  padding: 0 10px;
+  border-radius: var(--ui-radius);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+button:hover:enabled {
+  background: var(--ui-hover);
+}
+nav button {
+  border-radius: 0;
+  height: 100%;
+  color: var(--ui-muted);
+}
+nav button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px var(--ui-accent);
+  color: var(--ui-text);
+}
+.theme {
+  margin-left: auto;
+  font-size: 23px;
+}
+section {
+  width: min(90%, 1540px);
+  margin: auto;
+  padding-block: clamp(22px, 4.7vh, 64px);
+}
+header,
+footer {
+  justify-content: space-between;
+}
+small {
+  white-space: pre;
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  color: var(--ui-accent);
+  font-weight: 650;
+}
+h1,
+h2 {
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 550;
+  letter-spacing: -0.045em;
+  margin: 5px 0 0;
+  line-height: 1.1;
+}
+.tools {
+  gap: 10px;
+  flex-wrap: wrap;
+  align-self: flex-end;
+}
+.clear {
+  color: var(--ui-accent);
+  background: var(--ui-surface-raised);
+  min-height: 28px;
+}
+.group,
+.ripple,
+.undo,
+.panel,
+dialog {
+  background: var(--ui-surface);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+}
+.ripple {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ripple svg {
+  width: 18px;
+  height: 12px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+}
+.ripple[aria-pressed='true'] {
+  color: var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 10%, var(--ui-surface));
+  border-color: color-mix(in srgb, var(--ui-accent) 48%, var(--ui-border));
+}
+.group {
+  font-size: 13px;
+}
+.group button[aria-label] {
+  font-size: 20px;
+}
+.group span {
+  min-width: 56px;
+  text-align: center;
+}
+.panel {
+  overflow: hidden;
+  margin-block: 24px 14px;
+  border-radius: 12px;
+}
+ui-gantt {
+  --ui-gantt-height: clamp(340px, calc(100dvh - 344px), 920px);
+  --ui-gantt-fill: transparent;
+  --ui-gantt-border: none;
+  --ui-gantt-padding: 18px;
+  --ui-gantt-radius: 6px;
+  --ui-gantt-grid: var(--ui-border);
+  --ui-gantt-link: var(--ui-link);
+  --ui-gantt-linked: var(--ui-accent);
+  --ui-gantt-magnet: var(--ui-gold);
+  --ui-gantt-preview: var(--ui-text);
+  --ui-gantt-invalid: var(--ui-gantt-guide);
+  --ui-gantt-guide-size: 10px;
+}
+.resource,
+.segment {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+}
+.resource b {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.35px;
+}
+.resource span,
+footer,
+.strip,
+p {
+  color: var(--ui-muted);
+}
+.segment,
+.strip > span {
+  --ui-tone: var(--ui-sky);
+}
+.service {
+  --ui-tone: var(--ui-purple) !important;
+}
+.standby {
+  --ui-tone: var(--ui-gold) !important;
+}
+.audio {
+  --ui-tone: var(--ui-mint) !important;
+}
+.segment {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding-inline: min(12px, 12%);
+  color: var(--ui-tone);
+  background: color-mix(in srgb, var(--ui-tone) 15%, var(--ui-surface));
+  box-shadow:
+    inset 3px 0 var(--ui-tone),
+    inset 0 0 0 1px color-mix(in srgb, var(--ui-tone) 32%, transparent);
+  border-radius: inherit;
+  overflow: hidden;
+}
+.segment:is(.standby, .service) {
+  background-image: repeating-linear-gradient(
+    -50deg,
+    transparent 0 6px,
+    color-mix(in srgb, var(--ui-tone) 7%, transparent) 6px 8px
+  );
+}
+.segment.preview,
+.segment.cue {
+  background: none;
+  color: inherit;
+  box-shadow: none;
+}
+.segment b {
+  font-size: 13px;
+  letter-spacing: 0.3px;
+  font-weight: 650;
+}
+.segment span {
+  font-size: 11px;
+}
+em,
+.segment svg {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  font-style: normal;
+}
+.segment svg {
+  width: 14px;
+  top: 8px;
+}
+.strip {
+  min-height: 52px;
+  border-top: var(--ui-rule);
+  padding: 12px 18px;
+  font-size: 12px;
+}
+.strip > span {
+  gap: 7px;
+}
+.strip > span::before {
+  content: '';
+  background: var(--ui-tone);
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+output {
+  margin-left: auto;
+  color: var(--ui-text);
+}
+footer {
+  font-size: 12px;
+}
+dialog {
+  color: inherit;
+  width: min(92%, 360px);
+  padding: 26px;
+}
+dialog::backdrop {
+  background: var(--ui-hover);
+  backdrop-filter: blur(4px);
+}
+h2 {
+  font-size: 26px;
+  margin-block: 12px;
+}
+dialog button {
+  margin-top: 6px;
+  background: var(--ui-surface-raised);
+  width: 100%;
+}
+@media (max-width: 680px) {
+  nav {
+    gap: 4px;
+    padding: 0 3%;
+    height: 52px;
+  }
+  section {
+    width: 96%;
+    padding-block: 18px;
+  }
+  header,
+  footer {
+    padding: 0 6px;
+  }
+  .tools {
+    gap: 5px;
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    font-size: 12px;
+  }
+  .tools button {
+    padding: 0 5px;
+    min-width: 26px;
+  }
+  .ripple svg {
+    display: none;
+  }
+  .tools .ripple,
+  .tools .undo {
+    grid-column: span 2;
+    justify-content: center;
+    white-space: nowrap;
+  }
+  .tools .group {
+    grid-column: span 3;
+    justify-content: space-between;
+  }
+  ui-gantt {
+    --ui-gantt-height: clamp(340px, calc(100dvh - 380px), 920px);
+  }
+  .group {
+    font-size: 12px;
+  }
+  .group span {
+    min-width: 40px;
+  }
+  .resource span,
+  footer span {
+    display: none;
+  }
+  .resource b {
+    font-size: 12px;
+  }
+  .panel {
+    margin-block: 14px;
+  }
+  ui-gantt {
+    --ui-gantt-padding: 10px;
+  }
+  .strip {
+    gap: 10px;
+    padding: 10px;
+  }
+}

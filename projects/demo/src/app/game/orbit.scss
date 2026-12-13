@@ -1,0 +1,50 @@
+:host {
+  position: absolute;
+  z-index: -1;
+  width: min(34vw, 65vh);
+  aspect-ratio: 1;
+  left: 75%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow:
+    -3px -2px 4px var(--ui-game-light),
+    -6px -4px 14px var(--ui-game-accent),
+    -14px -12px 96px var(--ui-game-halo);
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+:host:before,
+:host:after {
+  content: '';
+  position: absolute;
+  inset: -9%;
+  border: 1px solid var(--ui-game-faint);
+  border-radius: 50%;
+}
+:host:after {
+  inset: -12%;
+  border: 2px dotted var(--ui-game-line);
+  mask: conic-gradient(
+    transparent 0 12%,
+    black 12% 29%,
+    transparent 29% 58%,
+    black 58% 82%,
+    transparent 82%
+  );
+}
+@media (max-width: 900px) {
+  :host {
+    left: 86%;
+  }
+}
+@media (max-width: 680px) {
+  :host {
+    left: 83%;
+    top: 86px;
+    width: 21vw;
+  }
+}

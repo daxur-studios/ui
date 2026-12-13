@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CybersigilShapeLabSpikeComponent } from './cybersigil-shape-lab-spike.component';
 
 /** Filter reference every silhouette carries while the 3D chrome is on. */
@@ -16,7 +16,19 @@ describe('CybersigilShapeLabSpikeComponent', () => {
   let fixture: ComponentFixture<CybersigilShapeLabSpikeComponent>;
   let root: HTMLElement;
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   beforeEach(() => {
+    // jsdom has no layout observer. The lab embeds sliders that subscribe after render.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
     TestBed.configureTestingModule({ providers: [provideZonelessChangeDetection()] });
     fixture = TestBed.createComponent(CybersigilShapeLabSpikeComponent);
     fixture.detectChanges();

@@ -2,6 +2,7 @@
   "name": "daxur-studios-ui-workspace",
   "version": "0.0.0",
   "scripts": {
+    "demo:pages": "node demos/record-pages.mjs",
     "demo:video": "stop-motion-ui run demos/buttons.demo.ts --out ignore/demo-videos",
     "demo:video:doctor": "stop-motion-ui doctor --json",
     "ng": "ng",

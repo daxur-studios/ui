@@ -1,0 +1,70 @@
+:host {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+}
+:host(.sigil) {
+  --ui-metal-radius: 32px;
+  --ui-metal-inset: 6px;
+  --ui-metal-edge: min(19%, 126px);
+  --ui-metal-offset: calc(var(--ui-metal-edge) * -0.2);
+  --ui-metal-surface: color-mix(in srgb, var(--ui-game-panel) 90%, transparent);
+  background: linear-gradient(var(--ui-metal-surface), var(--ui-game-panel));
+  padding: var(--ui-frame-padding, 64px clamp(30px, 5vw, 66px) 18px);
+  border-radius: var(--ui-metal-radius);
+  border: 2px ridge var(--ui-game-line);
+  box-shadow:
+    inset 0 0 30px var(--ui-game-faint),
+    0 0 50px var(--ui-game-faint);
+}
+:host(.sigil):before {
+  content: '';
+  position: absolute;
+  inset: var(--ui-metal-inset);
+  pointer-events: none;
+  border: 1px solid var(--ui-game-faint);
+  border-radius: calc(var(--ui-metal-radius) - var(--ui-metal-inset));
+}
+canvas {
+  position: absolute;
+  pointer-events: none;
+  filter: drop-shadow(0 0 var(--ui-metal-inset) var(--ui-game-halo));
+}
+[uiMetal='corner'] {
+  width: var(--ui-metal-edge);
+  aspect-ratio: 1;
+}
+.nw,
+.ne {
+  top: 0;
+  translate: 0 -20%;
+}
+.sw,
+.se {
+  bottom: 0;
+  translate: 0 20%;
+  scale: 1 -1;
+}
+.nw,
+.sw {
+  left: var(--ui-metal-offset);
+}
+.ne,
+.se {
+  right: var(--ui-metal-offset);
+  transform: scaleX(-1);
+}
+[uiMetal='crest'] {
+  width: min(84%, 550px);
+  height: auto;
+  aspect-ratio: 600/156;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -55%);
+  background: radial-gradient(
+    circle,
+    var(--ui-game-light) 0.3%,
+    var(--ui-game-sky) 1.7%,
+    transparent 5%
+  );
+}

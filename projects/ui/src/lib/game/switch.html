@@ -1,0 +1,18 @@
+<button
+  type="button"
+  role="switch"
+  [class.sigil]="surface.skin() === 'sigil'"
+  [disabled]="isDisabled()"
+  [attr.aria-checked]="value()"
+  (click)="toggle()"
+  (blur)="markTouched()"
+>
+  {{ label() }}
+  <span aria-hidden="true"
+    >{{ value() ? 'On' : 'Off'
+    }}<i>
+      @if (surface.skin() === 'sigil') {
+        <canvas uiMetal="gem"></canvas>
+      }</i
+  ></span>
+</button>

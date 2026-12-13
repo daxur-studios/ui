@@ -1,0 +1,62 @@
+/** Game colour, typography and sizing tokens for the four preview combinations. */
+@mixin defaults {
+  --ui-game-bg: #080f1c;
+  --ui-game-panel: #0d1829;
+  --ui-game-ink: #f4f8ff;
+  --ui-game-muted: #a9bdd4;
+  --ui-game-line: #445570;
+  --ui-game-accent: #ff8046;
+  --ui-game-on-accent: #151119;
+  --ui-game-light: #fff;
+  --ui-game-night: #051020;
+  --ui-game-sky: #347cdb;
+  --ui-dip-high: #e4d9cc;
+  --ui-dip-low: #787a80;
+  --ui-dip-bright: #fff5e3;
+  --ui-dip-face: #b0a89f;
+  --ui-dip-shadow: #4b4641;
+  --ui-dip-ice: #e3f3ff;
+  --ui-dip-steel: #8a9fb6;
+  --ui-dip-slate: #344556;
+  --ui-dip-core: #191714;
+  --ui-dip-edge: #baafa2;
+  --ui-dip-hot: #ff580e;
+  --ui-dip-flare: #ffbc74;
+  --ui-dip-ember: #721800;
+  --ui-game-halo: color-mix(in srgb, var(--ui-game-accent) 40%, transparent);
+  --ui-game-faint: color-mix(in srgb, var(--ui-game-line) 55%, transparent);
+  --ui-game-type: 'Segoe UI', system-ui, sans-serif;
+  --ui-game-mono: Consolas, monospace;
+  --ui-game-target: 44px;
+  --ui-game-space: 12px;
+  --ui-game-focus: 2px solid var(--ui-game-ink);
+  --ui-game-trim: polygon(0 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%);
+}
+
+@mixin sigil {
+  --ui-game-bg: #030611;
+  --ui-game-panel: #091329;
+  --ui-game-accent: #7cdcff;
+  --ui-game-line: #486894;
+}
+
+@mixin light {
+  --ui-game-bg: #e7edf3;
+  --ui-game-panel: #f8fbff;
+  --ui-game-ink: #101c2b;
+  --ui-game-muted: #465971;
+  --ui-game-line: #91a5ba;
+  --ui-game-accent: #b33d05;
+  --ui-game-on-accent: var(--ui-game-light);
+  --ui-dip-high: #373536;
+  --ui-dip-low: #888784;
+  --ui-dip-bright: #fffffc;
+  --ui-dip-edge: #454340;
+  --ui-dip-hot: #d93b00;
+}
+
+@mixin pearl {
+  --ui-game-accent: #064f99;
+  --ui-game-bg: #e4e7f8;
+  --ui-game-panel: #f4f5ff;
+}

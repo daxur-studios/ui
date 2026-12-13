@@ -1,7 +1,14 @@
 import { defineConfig, devices } from '@playwright/test';
 
-/** Dedicated demo harness port. 4200 is used by the local apps dashboard, so the harness must not share it. */
-const HARNESS_PORT = 4226;
+/** Workers reload this file without the parent CLI arguments. Inherit the opt-in for this run only. */
+if (process.argv.includes('--project=thumbnails') || process.argv.includes('thumbnails')) {
+  process.env['UI_THUMBNAILS'] = '1';
+}
+
+/** Writing thumbnails into public/ reloads other workers on a watched server. Isolate capture. */
+const THUMBNAILS = process.env['UI_THUMBNAILS'] === '1';
+/** Keep normal checks on the harness port and snapshots on an unwatched instance. */
+const HARNESS_PORT = THUMBNAILS ? 4239 : 4226;
 /** Demo harness dev-server origin. */
 const HARNESS_ORIGIN = `http://localhost:${HARNESS_PORT}`;
 
@@ -22,16 +29,17 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 2 : 0,
-  workers: process.env['CI'] ? 1 : undefined,
+  workers: process.env['CI'] ? 1 : 3,
   reporter: 'list',
   use: {
     baseURL: HARNESS_ORIGIN,
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
   webServer: {
-    command: `npx ng serve demo --port ${HARNESS_PORT}`,
+    command: `node node_modules/@angular/cli/bin/ng.js serve demo --port ${HARNESS_PORT}${THUMBNAILS ? ' --no-watch --no-live-reload' : ''}`,
     url: HARNESS_ORIGIN,
-    reuseExistingServer: !process.env['CI'],
+    reuseExistingServer: !THUMBNAILS && !process.env['CI'],
     timeout: 120_000,
   },
   projects: [
@@ -40,11 +48,15 @@ export default defineConfig({
       testIgnore: ['**/thumbnails/**', '**/review/**'],
       use: { ...devices['Desktop Chrome'] },
     },
-    {
-      name: 'thumbnails',
-      testMatch: '**/thumbnails/*.spec.ts',
-      use: { ...devices['Desktop Chrome'] },
-    },
+    ...(THUMBNAILS
+      ? [
+          {
+            name: 'thumbnails',
+            testMatch: '**/thumbnails/*.spec.ts',
+            use: { ...devices['Desktop Chrome'] },
+          },
+        ]
+      : []),
     ...(process.env['SIGIL_REVIEW_SUBJECTS'] ? [REVIEW_PROJECT] : []),
   ],
 });

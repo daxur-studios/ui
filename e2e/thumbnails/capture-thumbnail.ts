@@ -54,12 +54,29 @@ export async function captureThumbnail(
     state: 'attached',
     timeout: READY_TIMEOUT_MS,
   });
+  // Shell controls occupy real pixels over the stage and can make even the blank fixture pass.
+  await page.addStyleTag({
+    content: '.theme-overlay { display: none !important } .harness { padding: 0 !important }',
+  });
   await page.evaluate(() => document.fonts.ready);
   await page.mouse.move(0, 0);
   await page.addScriptTag({ path: COMPRESSOR_SCRIPT });
 
   const stage = page.locator('[data-spike-stage]');
-  const png = await stage.screenshot({ animations: 'disabled', caret: 'hide' });
+  // Keep the catalog preview at the top of tall sheets. Scrolling the entire sheet into view
+  // repaints all 24 filtered SVGs and makes individual specimens illegible at thumbnail size.
+  const bounds = await stage.boundingBox();
+  if (!bounds) throw new Error(route + ': missing thumbnail stage.');
+  const png = await page.screenshot({
+    clip: {
+      x: bounds.x,
+      y: bounds.y,
+      width: Math.min(bounds.width, VIEWPORT.width - bounds.x),
+      height: Math.min(bounds.height, VIEWPORT.height - bounds.y),
+    },
+    animations: 'disabled',
+    caret: 'hide',
+  });
 
   const encoded = await page.evaluate(
     async ({ pngBase64, options }) => {
