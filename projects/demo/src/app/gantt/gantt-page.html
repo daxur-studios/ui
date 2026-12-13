@@ -25,9 +25,10 @@
       <div class="tools">
         <button
           class="ripple"
-          [attr.aria-pressed]="selecting()"
+          [disabled]="overview()"
+          [attr.aria-pressed]="selecting() && !overview()"
           (click)="toggleSelect()"
-          title="Tap bars to select them, or use Ctrl or Cmd-click"
+          title="Tap bars or drag a box from empty space. Hold Ctrl, Cmd or Shift to add."
         >
           <svg viewBox="0 0 24 16" aria-hidden="true">
             <path d="M2 4V1h4m12 0h4v3m0 8v3h-4M6 15H2v-3m5-5 4 4 6-6" /></svg
@@ -35,6 +36,7 @@
         </button>
         <button
           class="ripple"
+          [disabled]="overview()"
           [attr.aria-pressed]="ripple()"
           (click)="toggleRipple()"
           title="Keep the gaps between linked bars when moving or trimming the end"
@@ -50,43 +52,131 @@
           <button aria-label="Later" (click)="pan(1)">›</button>
         </div>
         <div class="group">
-          <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">−</button>
-          <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
-          <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">+</button>
+          @if (period() === 'hours') {
+            <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">−</button>
+            <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
+            <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">+</button>
+          } @else {
+            <button (click)="setPeriod('hours')">Back to hours</button>
+          }
         </div>
       </div>
     </header>
     <div class="panel">
+      <div class="filters">
+        <label class="search">
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="8" cy="8" r="6" />
+            <path d="m12 12 6 6" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Filter timeline"
+            [value]="onlySelected() ? '' : search()"
+            (input)="filter($any($event.target).value)"
+            [placeholder]="
+              compact()
+                ? onlySelected()
+                  ? 'Selected'
+                  : 'Search'
+                : onlySelected()
+                  ? 'Showing selected · type to search'
+                  : video()
+                    ? 'Track, title or clip'
+                    : 'Aircraft, route or code'
+            "
+          />
+        </label>
+        <select
+          aria-label="Row order"
+          [value]="order()"
+          (change)="order.set($any($event.target).value)"
+        >
+          <option value="default">Original order</option>
+          <option value="selected">Selected first</option>
+          <option value="reverse">Name Z–A</option>
+          <option value="detail">{{ video() ? 'By role' : 'By aircraft type' }}</option>
+        </select>
+        @if (!video()) {
+          <select
+            class="calendar"
+            aria-label="Time scale"
+            [value]="period()"
+            (change)="setPeriod($any($event.target).value)"
+          >
+            <option value="hours">Hours</option>
+            <option value="day">Days</option>
+            <option value="week">Weeks</option>
+            <option value="month">Months</option>
+          </select>
+        }
+        <div class="pick">
+          @if (!onlySelected() && !overview()) {
+            <button
+              [disabled]="!matches().length"
+              (click)="addMatches()"
+              aria-label="Add matches"
+              title="Add matches across all rows in this time window, including locked items"
+            >
+              + Add {{ matches().length }}
+            </button>
+          }
+          <button
+            [disabled]="!count()"
+            [attr.aria-pressed]="onlySelected()"
+            (click)="toggleOnly()"
+            title="See the whole selection across filters"
+          >
+            Selected only
+          </button>
+          @if (count()) {
+            <button aria-label="Previous selected" (click)="visit(-1)">‹</button>
+            <button aria-label="Next selected" (click)="visit(1)">›</button>
+          }
+        </div>
+      </div>
+      @if (!view().rows.length) {
+        <div class="empty">No matches <button (click)="filter('')">Clear search</button></div>
+      }
       <ui-gantt
         [(start)]="start"
-        [rows]="rows()"
-        [bars]="bars()"
-        [guides]="guides()"
-        [links]="links()"
+        [rows]="view().rows"
+        [axis]="axis()"
+        [editScope]="overview() ? undefined : bars()"
+        [bars]="displayed()"
+        [guides]="overview() ? [] : guides()"
+        [collision]="collision()"
+        [unavailable]="overview() ? [] : closures()"
+        [links]="overview() ? [] : links()"
         [sidebarTitle]="video() ? 'Track' : 'Aircraft'"
         [sidebarWidth]="compact() ? 88 : sidebar"
         [laneHeight]="76"
         [tick]="tick()"
         [snap]="step()"
         [edgeSnap]="edgeRadius"
-        [selection]="selection()"
-        (selectionChange)="selection.set($event); notice.set('')"
+        [selection]="overview() ? null : selection()"
+        (selectionChange)="setSelection($event)"
         [selecting]="selecting()"
+        (marqueeChange)="marquee.set($event)"
         [scale]="scale()"
         [formatTime]="time()"
         [rowTemplate]="resource"
         [barTemplate]="content"
         [linkMode]="ripple() ? 'ripple' : video() ? 'visual' : 'validate'"
         (blocked)="notice.set(describe($event))"
-        (activate)="inspect($event)"
+        (activate)="activate($event)"
         (edit)="apply($event)"
         (previewChange)="preview.set($event)"
         (windowChange)="current.set($event)"
       />
       <div class="strip">
-        @if (count()) {
+        @if (count() && !marquee()) {
           <button class="clear" aria-label="Clear selection" (click)="clearGroup()">
-            {{ count() }} selected &nbsp; ×
+            {{ count() }} selected
+            @if (hidden()) {
+              · {{ hidden() }} hidden
+            }
+            &nbsp; ×
           </button>
         } @else if (video()) {
           <span>Video</span><span class="audio">Audio</span><span class="service">Effects</span>
@@ -94,11 +184,39 @@
           <span>Flight</span><span class="standby">Standby</span
           ><span class="service">Service</span>
         }
-        <output aria-live="polite">
-          @if (preview(); as p) {
+        @if (!video() && !overview()) {
+          <button
+            class="ripple slots"
+            [attr.aria-pressed]="checkSlots()"
+            (click)="toggleSlots()"
+            title="Reject overlapping aircraft bookings and maintenance closures"
+          >
+            <svg viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M2 2h14v12H2zM6 7l4 4L21 1" />
+            </svg>
+            Check slots
+          </button>
+        }
+        <output
+          aria-live="polite"
+          [class.warning]="
+            preview() ? !!preview()?.conflict : notice().startsWith('Blocked') && !marquee()
+          "
+        >
+          @if (overview()) {
+            Bookings by start day · Tap a count to open
+          } @else if (marquee(); as box) {
+            {{ box.count }} selected · Release to confirm
+          } @else if (preview(); as p) {
             {{ describe(p) }}
+          } @else if (!notice() && hidden()) {
+            Choose Selected only to move the group
           } @else if (!notice() && (selecting() || count())) {
-            {{ count() ? 'Drag a selected bar to move the group' : 'Tap bars to select them' }}
+            {{
+              count()
+                ? 'Drag a selected bar to move the group'
+                : 'Tap bars or drag a box from empty space'
+            }}
           } @else {
             {{ notice() || 'Snap · ' + step() + (video() ? ' frame' : ' min') }}
           }
@@ -106,9 +224,13 @@
       </div>
     </div>
     <footer>
-      Drag to move · Pull an edge to trim ·
-      {{ selecting() ? 'Tap to select' : 'Click for details' }}
-      <span>Ctrl / ⌘ + click to select · Hold Alt to skip edge snapping</span>
+      @if (overview()) {
+        Daily totals reflect the current filter.
+      } @else {
+        Drag to move · Pull an edge to trim ·
+        {{ selecting() ? 'Tap to select' : 'Click for details' }}
+        <span>Drag empty space to select · Hold at an edge to scroll · Alt skips snapping</span>
+      }
     </footer>
   </section>
 
@@ -119,8 +241,21 @@
     </div>
   </ng-template>
   <ng-template #content let-item let-width="width" let-preview="preview">
-    <span class="segment" [class]="item.kind" [class.preview]="preview">
-      @if (width >= 52) {
+    <span
+      class="segment"
+      [class]="item.kind"
+      [class.preview]="preview"
+      [class.current]="item.id === cursor()"
+      [class.picked]="item.hasSelection"
+    >
+      @if (overview()) {
+        <b class="daily"
+          >{{ item.code }}
+          @if (width >= 96) {
+            {{ item.code === '1' ? 'booking' : 'bookings' }}
+          }
+        </b>
+      } @else if (width >= 52) {
         <b>{{ width >= 105 ? item.label : item.code }}</b>
         @if (width >= 128) {
           <span>{{ time()(item.start) }} – {{ time()(item.end) }}</span>

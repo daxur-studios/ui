@@ -3,6 +3,8 @@ import type { TimelineRow, TimelineBar, TimelineLink } from '@daxur-studios/ui';
 /** Preserve app metadata on every proposed edit. */
 export interface Segment extends TimelineBar {
   code: string;
+  /** Daily overview counts flag cells that contain selected bookings. */
+  hasSelection?: boolean;
   kind: 'leg' | 'standby' | 'service' | 'cue' | 'video' | 'audio';
 }
 export interface Track extends TimelineRow {

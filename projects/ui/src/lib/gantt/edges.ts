@@ -1,6 +1,6 @@
 import { lowerBound, type TimelineBar, type TimelineEdit } from './timeline';
 
-/** Stationary, visible endpoints by destination row. Build once per drag. */
+/** Stationary, visible endpoints by destination row. Reuse until the viewport or data changes. */
 export class TimelineEdges {
   private readonly rows = new Map<string, number[]>();
 

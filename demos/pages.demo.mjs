@@ -38,7 +38,7 @@ export default defineDemo({
       await page.locator('[data-spike-ready]').waitFor();
     if (key === 'sigil' || key === 'home')
       await page.locator('canvas[uiMetal=crest][data-painted]').first().waitFor();
-    if (key === 'gantt') await page.locator('[data-id="DX 105"]').waitFor();
+    if (route === '/gantt') await page.locator('[data-id="DX 105"]').waitFor();
     if (key === 'flight') await page.locator('ui-flight-dip path').first().waitFor();
     await page.evaluate(() => document.fonts.ready);
     await demo.capture({ id: 'opening', narration: intro });

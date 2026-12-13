@@ -375,3 +375,428 @@ test.describe('phone', () => {
     await expect(page.locator('dialog')).not.toBeVisible();
   });
 });
+
+/** Start in an empty lane gap. Offsets are relative to the plot, excluding the sidebar. */
+async function draw(page: Page, x: number, y: number, toX: number, toY: number) {
+  const plot = (await page.locator('.plot').boundingBox())!;
+  await page.mouse.move(plot.x + x, plot.y + y);
+  await page.mouse.down();
+  await page.mouse.move(plot.x + toX, plot.y + toY, { steps: 4 });
+  await expect(page.locator('.marquee')).toBeVisible();
+}
+
+test('box selection previews, cancels, adds and replaces in either direction', async ({
+  page,
+}, info) => {
+  const first = bar(page, 'DX 105');
+  const second = bar(page, 'DX 304');
+  const previous = bar(page, 'DX 502');
+  await previous.click({ modifiers: ['Control'] });
+  await draw(page, 245, 6, 445, 146);
+  await expect(page.locator('output')).toContainText('2 selected');
+  await expect(previous).toHaveAttribute('aria-pressed', 'false');
+  await expect(first).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(previous).toHaveAttribute('aria-pressed', 'true');
+  await expect(first).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.down('Shift');
+  await draw(page, 445, 146, 245, 6);
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  await expect(page.getByLabel('Clear selection')).toContainText('3 selected');
+  await draw(page, 245, 6, 445, 146);
+  await info.attach('Box selection', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.mouse.up();
+  await expect(page.getByLabel('Clear selection')).toContainText('2 selected');
+  await expect(second).toHaveAttribute('aria-pressed', 'true');
+  await expect(previous).toHaveAttribute('aria-pressed', 'false');
+  await drag(page, first, 18);
+  await page.mouse.up();
+  await expect(second).toHaveAccessibleName(/09:25/);
+  await expect(page.getByRole('dialog')).toBeHidden();
+});
+
+test('holding the bottom edge extends a selection across virtualized rows', async ({ page }) => {
+  const plot = (await page.locator('.plot').boundingBox())!;
+  await draw(page, 245, 6, 420, plot.height - 1);
+  await expect(bar(page, 'DX 513')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page, 'DX 105')).toHaveCount(0);
+  await page.mouse.up();
+  await page.locator('.viewport').evaluate((el) => (el.scrollTop = 0));
+  await expect(bar(page, 'DX 105')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page, 'DX 104')).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('a stationary pointer scrolls past the source, drops the whole group and stops', async ({
+  page,
+}) => {
+  const plot = (await page.locator('.plot').boundingBox())!;
+  const vp = page.locator('.viewport');
+  const leg = bar(page, 'DX 105');
+  await draw(page, 245, 6, 445, 146);
+  await page.mouse.up();
+  await leg.hover();
+  await page.mouse.down();
+  await page.mouse.move(plot.x + plot.width - 1, plot.y + 39, { steps: 4 });
+  await expect(leg).toHaveCount(0);
+  await expect(page.locator('[data-preview="DX 105"]')).toBeVisible();
+  await page.mouse.up();
+  await expect(leg).toBeVisible();
+  await expect(page.locator('output')).toContainText('2 selected · +2 linked');
+  const left = await vp.evaluate((el) => el.scrollLeft);
+  await page.waitForTimeout(250);
+  expect(await vp.evaluate((el) => el.scrollLeft)).toBe(left);
+  // DX 304 starts at the midpoint of DX 105. Grid rounding can put it just beyond the edge.
+  await page.getByRole('button', { name: 'Later' }).click();
+  await expect(bar(page, 'DX 304')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page, 'DX 304')).not.toHaveAccessibleName(/09:15/);
+  await page.getByRole('button', { name: /Undo/ }).click();
+  await page.getByTitle('Reset view').click();
+  await expect(leg).toHaveAccessibleName(/08:30/);
+  await expect(bar(page, 'DX 304')).toHaveAccessibleName(/09:15/);
+});
+
+test('cross-day moves survive scrollbar recentering, page eviction and undo', async ({ page }) => {
+  const vp = page.locator('.viewport');
+  const leg = bar(page, 'DX 220');
+  await drag(page, leg, 18);
+  // Move the window four days while holding the preview. This also recentres the native spacer.
+  const days = 4 * 1440 * 1.8;
+  await vp.evaluate((el, dx) => (el.scrollLeft += dx), days);
+  await expect(bar(page, '4/DX 220')).toBeVisible();
+  await expect(leg).toHaveCount(0);
+  await expect(page.locator('[data-preview="DX 220"]')).toBeVisible();
+  await page.mouse.up();
+  await expect(leg).toHaveAccessibleName(/07:00/);
+  await expect(bar(page, 'DX 305')).toHaveAccessibleName(/11:37/);
+  await page.getByRole('button', { name: /Undo/ }).click();
+  await expect(leg).toHaveCount(0);
+  await page.getByTitle('Reset view').click();
+  await expect(leg).toHaveAccessibleName(/06:50/);
+});
+
+test('a trim scrolls horizontally only and Escape stops it after the handle disappears', async ({
+  page,
+}) => {
+  const vp = page.locator('.viewport');
+  const plot = (await page.locator('.plot').boundingBox())!;
+  const left = await vp.evaluate((el) => el.scrollLeft);
+  await bar(page, 'DX 105').locator('[data-edge=end]').hover();
+  await page.mouse.down();
+  await page.mouse.move(plot.x + plot.width - 1, plot.y + plot.height + 4, { steps: 3 });
+  await expect.poll(() => vp.evaluate((el) => el.scrollLeft)).toBeGreaterThan(left + 480);
+  expect(await vp.evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.locator('[data-preview="DX 105"]')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.ghost')).toHaveCount(0);
+  const stopped = await vp.evaluate((el) => el.scrollLeft);
+  await page.waitForTimeout(250);
+  expect(await vp.evaluate((el) => el.scrollLeft)).toBe(stopped);
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+});
+
+test.describe('phone box selection', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  test('empty space pans normally and draws only in Select mode', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const select = page.getByRole('button', { name: 'Select', exact: true });
+    await select.tap();
+    await expect(page.locator('.plot')).toHaveCSS('touch-action', 'none');
+    await expect(page.locator('.sidebar')).toHaveCSS('width', '88px');
+    const plot = (await page.locator('.plot').boundingBox())!;
+    const vp = page.locator('.viewport');
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd' | 'touchCancel', x = 0, y = 0) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: x ? [{ x: plot.x + x, y: plot.y + y }] : [],
+      });
+    await touch('touchStart', 45, 110);
+    await touch('touchMove', 160, 145);
+    await expect(page.locator('.marquee')).toBeVisible();
+    await touch('touchCancel');
+    await expect(page.locator('.marquee')).toHaveCount(0);
+    await expect(page.getByLabel('Clear selection')).toHaveCount(0);
+    await touch('touchStart', 45, 110);
+    await touch('touchMove', 160, 145);
+    await touch('touchEnd');
+    await expect(bar(page, 'DX 220')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Clear selection')).toContainText('1 selected');
+    const before = await vp.evaluate((el) => el.scrollLeft);
+    await touch('touchStart', 45, 110);
+    await touch('touchMove', plot.width - 1, 145);
+    await expect.poll(() => vp.evaluate((el) => el.scrollLeft)).toBeGreaterThan(before + 200);
+    await touch('touchCancel');
+    await expect(page.locator('.marquee')).toHaveCount(0);
+    await expect(page.getByLabel('Clear selection')).toContainText('1 selected');
+    await select.click();
+    await expect(page.locator('.plot')).toHaveCSS('touch-action', 'auto');
+    // Restore the known empty patch between service and standby after edge scrolling.
+    await page.getByTitle('Reset view').click();
+    await expect(bar(page, 'MX 01')).toBeVisible();
+    const left = await vp.evaluate((el) => el.scrollLeft);
+    await touch('touchStart', 215, 265);
+    await touch('touchMove', 130, 265);
+    await touch('touchMove', 50, 265);
+    await touch('touchEnd');
+    await expect.poll(() => vp.evaluate((el) => el.scrollLeft)).toBeGreaterThan(left);
+    await expect(page.locator('.marquee')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+    await cdp.detach();
+  });
+});
+
+test('a held move can cross the last visible row and commit on the last aircraft', async ({
+  page,
+}) => {
+  const plot = (await page.locator('.plot').boundingBox())!;
+  const leg = bar(page, 'DX 220');
+  const box = (await leg.boundingBox())!;
+  await leg.hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, plot.y + plot.height - 1, { steps: 4 });
+  await expect(leg).toHaveCount(0);
+  const viewport = page.locator('.viewport');
+  await expect
+    .poll(() => viewport.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+    .toBeLessThanOrEqual(1);
+  await expect(page.locator('[data-preview="DX 220"]')).toBeVisible();
+  await page.mouse.up();
+  await leg.click();
+  await expect(page.getByRole('dialog')).toContainText('G-AX10');
+  await expect(page.getByRole('dialog')).toContainText('06:50');
+});
+
+test('a leftward hold stops on return to the interior and cancellation restores membership', async ({
+  page,
+}) => {
+  const viewport = page.locator('.viewport');
+  const left = await viewport.evaluate((el) => el.scrollLeft);
+  const plot = (await page.locator('.plot').boundingBox())!;
+  await bar(page, 'DX 105').press('Control+Space');
+  await draw(page, 445, 146, 1, 38);
+  await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBeLessThan(left - 100);
+  await page.mouse.move(plot.x + 90, plot.y + 38);
+  const stationary = await viewport.evaluate((el) => el.scrollLeft);
+  await page.waitForTimeout(250);
+  expect(await viewport.evaluate((el) => el.scrollLeft)).toBe(stationary);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.getByLabel('Clear selection')).toContainText('1 selected');
+});
+
+test('slot checks identify a tiny fuel stop, reject the move and clear on a valid drop', async ({
+  page,
+}, info) => {
+  const slots = page.getByRole('button', { name: 'Check slots' });
+  const leg = bar(page, 'DX 502');
+  await expect(slots).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.closure')).toHaveCount(0);
+  await slots.click();
+  await expect(page.locator('.closure')).toHaveCount(2);
+  await drag(page, leg, 54);
+  await expect(bar(page, 'MX 04')).toHaveClass(/blocker/);
+  await expect(page.locator('output')).toContainText('DX 502 overlaps MX 04');
+  const mark = await page.locator('.clash').boundingBox();
+  const fuel = await bar(page, 'MX 04').boundingBox();
+  expect(mark!.x).toBeCloseTo(fuel!.x, 1);
+  expect(mark!.width).toBeCloseTo(fuel!.width, 1);
+  await info.attach('Blocked refuel', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.mouse.up();
+  await expect(leg).toHaveAccessibleName(/06:30/);
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+  await expect(page.locator('.blocker')).toHaveCount(0);
+  await drag(page, leg, 19);
+  await expect(page.locator('.invalid')).toHaveCount(0);
+  await page.mouse.up();
+  await expect(leg).toHaveAccessibleName(/07:47/);
+  await leg.press('ArrowRight');
+  await expect(page.locator('output')).toContainText('DX 502 overlaps MX 04');
+  await expect(leg).toHaveAccessibleName(/07:47/);
+  await slots.click();
+  await leg.press('ArrowRight');
+  await expect(leg).toHaveAccessibleName(/07:52/);
+});
+
+test('an inspection slot blocks an entire ripple even offscreen, until the trim ends at its boundary', async ({
+  page,
+}, info) => {
+  await page.getByRole('button', { name: 'Check slots' }).click();
+  const leg = bar(page, 'DX 105');
+  await drag(page, leg, 54);
+  await expect(page.locator('[data-closure="inspection"].blocker')).toBeVisible();
+  await expect(page.locator('.invalid .ghost')).toHaveCount(2);
+  await expect(page.locator('output')).toContainText('DX 208 · Inspection 13:30');
+  await expect(page.locator('.clash')).toHaveCSS('width', '9px');
+  await info.attach('Inspection', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.mouse.up();
+  await expect(leg).toHaveAccessibleName(/08:30/);
+  await expect(bar(page, 'DX 208')).toHaveAccessibleName(/13:05/);
+  await page.setViewportSize({ width: 748, height: 850 });
+  await expect(page.locator('[data-closure="inspection"]')).toHaveCount(0);
+  await expect(bar(page, 'DX 208')).toHaveCount(0);
+  await drag(page, leg.locator('[data-edge=end]'), 54);
+  await expect(page.locator('.clash')).toHaveCount(0);
+  await expect(page.locator('output')).toContainText('DX 208 · Inspection');
+  await page.mouse.up();
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+  await drag(page, leg.locator('[data-edge=end]'), 45);
+  await page.mouse.up();
+  await expect(leg).toHaveAccessibleName(/10:25/);
+  await page.setViewportSize({ width: 1360, height: 900 });
+  await expect(bar(page, 'DX 208')).toHaveAccessibleName(/13:30/);
+});
+
+test('phone slot check rejects a whole selection and stays out of video tracks', async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Check slots' }).click();
+  await page.getByRole('button', { name: 'Select', exact: true }).click();
+  await bar(page, 'DX 502').click();
+  await bar(page, 'DX 220').click();
+  const leg = bar(page, 'DX 502');
+  await drag(page, leg, 19);
+  await expect(page.locator('[data-closure="wash"].blocker')).toBeVisible();
+  await expect(page.locator('output')).toContainText('DX 220 · Wash');
+  await expect(page.locator('output')).toBeInViewport();
+  await info.attach('Phone conflict', { body: await page.screenshot(), contentType: 'image/png' });
+  await page.mouse.up();
+  await expect(leg).toHaveAccessibleName(/06:30/);
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(page.locator('.closure, .slots')).toHaveCount(0);
+  await bar(page, 'A01').press('ArrowRight');
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeEnabled();
+});
+
+test('slot checks allow standby stacking and repeat closures on the next day in daylight', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'Light mode' }).click();
+  await page.getByRole('button', { name: 'Check slots' }).click();
+  const standby = bar(page, 'SB 03');
+  await standby.press('ArrowRight');
+  await expect(standby).toHaveAccessibleName(/09:00/);
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeEnabled();
+  await page.locator('.viewport').evaluate((el) => el.scrollBy(2592, 0));
+  await expect(page.locator('[data-closure="1/wash"]')).toBeVisible();
+  await expect(page.locator('[data-closure="wash"]')).toHaveCount(0);
+  await drag(page, bar(page, '1/DX 220'), 54);
+  await expect(page.locator('[data-closure="1/wash"].blocker')).toBeVisible();
+  await expect(page.locator('.clash')).toHaveCSS('width', '36px');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.clash, .blocker')).toHaveCount(0);
+});
+
+test('filter across searches, collect matches, sort and visit both without losing selections', async ({
+  page,
+}) => {
+  const search = page.getByLabel('Filter timeline');
+  const add = page.getByLabel('Add matches');
+  const clear = page.getByLabel('Clear selection');
+  await search.fill('dx220');
+  await expect(add).toHaveText('+ Add 1');
+  await add.click();
+  await search.fill('');
+  await page.getByLabel('Row order').selectOption('selected');
+  await expect(page.locator('.resource b').first()).toHaveText('G-AX02');
+  await search.fill('DX 502');
+  await add.click();
+  await expect(clear).toContainText('2 selected · 1 hidden');
+  await bar(page, 'DX 502').press('ArrowRight');
+  await expect(page.locator('output')).toContainText('DX 220 · hidden by filter');
+  await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+  await page.getByLabel('Next selected').click();
+  await expect(page.getByRole('button', { name: 'Selected only' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('output')).toContainText('1 / 2 · DX 220');
+  await expect(page.locator('.bar')).toHaveCount(2);
+  await page.getByLabel('Row order').selectOption('reverse');
+  await expect(page.locator('.resource b').first()).toHaveText('G-AX04');
+  await page.getByLabel('Previous selected').click();
+  await expect(page.locator('output')).toContainText('2 / 2 · DX 502');
+  await bar(page, 'DX 502').press('ArrowRight');
+  await expect(bar(page, 'DX 220')).toHaveAccessibleName(/06:55/);
+  await clear.click();
+  await expect(search).toHaveValue('DX 502');
+  await expect(page.locator('.bar')).toHaveCount(1);
+  await search.fill('DX304');
+  await expect(bar(page, 'DX 304')).toHaveAccessibleName(/09:20/);
+  await page.getByRole('button', { name: /Undo/ }).click();
+  await expect(bar(page, 'DX 304')).toHaveAccessibleName(/09:15/);
+});
+
+test('filter preserves collision and linked lock checks with no displayed blocker', async ({
+  page,
+}) => {
+  const search = page.getByLabel('Filter timeline');
+  await page.getByRole('button', { name: 'Check slots' }).click();
+  await search.fill('DX502');
+  await expect(bar(page, 'MX 04')).toHaveCount(0);
+  await drag(page, bar(page, 'DX 502'), 54);
+  await expect(page.locator('output')).toContainText('MX 04 · Refuel');
+  await page.mouse.up();
+  await search.fill('DX406');
+  await bar(page, 'DX 406').press('ArrowRight');
+  await expect(page.locator('output')).toContainText('DX 407 · locked');
+  await search.fill('no such booking');
+  await expect(page.getByLabel('Add matches')).toBeDisabled();
+  await page.getByText('Clear search').click();
+  await expect(bar(page, 'DX 502')).toHaveAccessibleName(/06:30/);
+});
+
+test('calendar scales show the correct year and open filtered days without changing membership', async ({
+  page,
+}) => {
+  const scale = page.getByLabel('Time scale');
+  await page.getByLabel('Filter timeline').fill('dx220');
+  await page.getByLabel('Add matches').click();
+  await scale.selectOption('day');
+  await expect(page.locator('.axis.tiered')).toContainText('December 2026');
+  await expect(page.locator('.shade').first()).toBeVisible();
+  await scale.selectOption('week');
+  await expect(page.locator('.axis.tiered')).toContainText('14 Dec – 20 Dec');
+  await expect(bar(page, 'G-AX02/0')).toHaveText('1 booking');
+  await expect(bar(page, 'G-AX02/0').locator('.picked')).toBeVisible();
+  await expect(page.locator('.magnet')).toHaveCount(0);
+  await scale.selectOption('month');
+  await page.getByLabel('Later').click();
+  await expect(page.locator('.axis.tiered')).toContainText('January 2027');
+  await page.getByLabel('Earlier').click();
+  await bar(page, 'G-AX02/1').click();
+  await expect(scale).toHaveValue('hours');
+  await expect(bar(page, '1/DX 220')).toBeInViewport();
+  await page.getByLabel('Next selected').click();
+  await expect(bar(page, 'DX 220')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page, 'DX 220')).toBeInViewport();
+});
+
+test('phone filters navigate virtual rows and reset between flights and frame tracks', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const search = page.getByLabel('Filter timeline');
+  await search.fill('dx513');
+  await page.getByLabel('Add matches').click();
+  await search.fill('');
+  await page.getByLabel('Next selected').click();
+  await expect(bar(page, 'DX 513')).toBeInViewport();
+  await expect(bar(page, 'DX 513')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByLabel('Row order').selectOption('detail');
+  await search.fill('Vienna');
+  await expect(page.locator('.resource b').first()).toHaveText('G-AX10');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  await page.getByRole('button', { name: 'Video', exact: true }).click();
+  await expect(page.getByLabel('Time scale')).toHaveCount(0);
+  await expect(page.getByLabel('Row order')).toHaveValue('default');
+  await expect(search).toHaveValue('');
+  await search.fill('voice');
+  await expect(page.locator('.resource b').first()).toHaveText('A1');
+  await expect(page.getByLabel('Clear selection')).toHaveCount(0);
+});

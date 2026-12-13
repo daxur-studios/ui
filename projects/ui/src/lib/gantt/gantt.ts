@@ -1,3 +1,6 @@
+import type { TimelineAxis } from './calendar';
+import { TimelineAvailability, type TimelineClosure, type TimelineCollision } from './availability';
+import { EdgeScroll, edgeSpeed, marqueeIds, type Marquee } from './gesture';
 import { TimelineEdges } from './edges';
 import { TimelineConnections, type TimelineLinkMode, type TimelineProposal } from './connections';
 import { NgTemplateOutlet } from '@angular/common';
@@ -56,15 +59,26 @@ export interface GanttBarContext<T extends TimelineBar> {
   preview: boolean;
 }
 
-interface Drag<T extends TimelineBar> {
+interface PointerOrigin {
   id: number;
   x: number;
   y: number;
+  time: number;
+  top: number;
+  moved: boolean;
+  pointer: PointerEvent;
+}
+
+interface BoxDrag extends PointerOrigin {
+  action: 'select';
+  keep: readonly string[];
+}
+
+interface Drag<T extends TimelineBar> extends PointerOrigin {
   bar: T;
   lane: number;
   action: TimelineEdit['action'];
-  moved: boolean;
-  edges?: TimelineEdges;
+  edges?: { range: object; index: TimelineEdges };
   members: T[];
   ids: readonly string[];
 }
@@ -88,6 +102,14 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   /** Pixels per time unit. The containing app chooses the unit. */
   readonly scale = input(1);
   readonly tick = input(60);
+  /** Replace the numeric ruler with a host supplied two-tier axis. */
+  readonly axis = input<TimelineAxis>();
+  /** Keep dependencies and collision checks complete when the displayed bars are filtered. */
+  readonly editScope = input<readonly T[]>();
+  private readonly scope = computed(() => {
+    const scope = this.editScope();
+    return scope && scope !== this.bars() ? new Map(scope.map((b) => [b.id, b])) : null;
+  });
   readonly snap = input(1);
   /** Enable multi-select by supplying an array, initially empty. Null retains activation only. */
   readonly selection = model<readonly string[] | null>(null);
@@ -95,6 +117,10 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   readonly selecting = input(false);
   /** Pointer attraction radius in CSS pixels. Zero keeps grid snapping alone. */
   readonly edgeSnap = input(0);
+  /** Keep the pointer moving through time and tracks while held near a plot edge. */
+  readonly autoScroll = input(true);
+  /** Live box bounds help paging hosts retain covered time until release. */
+  readonly marqueeChange = output<{ start: number; end: number; count: number } | null>();
   protected readonly selected = computed(() => new Set(this.selection()));
   readonly laneHeight = input<number, number>(METRICS.lane, {
     transform: (value) =>
@@ -105,6 +131,10 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   readonly formatTime = input<(time: number) => string>(numericLabel);
   readonly barTemplate = input<TemplateRef<GanttBarContext<T>>>();
   readonly rowTemplate = input<TemplateRef<{ $implicit: TimelineRow }>>();
+  /** Overlap validation is independent of stack or overlay rendering. */
+  readonly collision = input<TimelineCollision<T>>('allow');
+  /** Time bands that reject edits, even when occupying different lanes. */
+  readonly unavailable = input<readonly TimelineClosure[]>([]);
   readonly canEdit = input<(proposal: TimelineProposal<T>) => boolean>(() => true);
   readonly activate = output<T>();
   readonly edit = output<TimelineProposal<T>>();
@@ -117,7 +147,38 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   private readonly size = signal({ width: 0, height: 0 });
   private readonly top = signal(0);
   private previous = SCROLL_CENTRE;
-  private drag?: Drag<T>;
+  private readonly plot = viewChild.required<ElementRef<HTMLElement>>('plot');
+  private drag?: Drag<T> | BoxDrag;
+  protected readonly marquee = signal<Marquee | null>(null);
+  protected readonly highlighted = computed(() => {
+    const box = this.marquee();
+    return box
+      ? marqueeIds(
+          this.layout().tracks,
+          box,
+          this.laneHeight(),
+          METRICS.inset,
+          MIN_WIDTH / this.unit(),
+        )
+      : this.selected();
+  });
+  protected readonly marqueeBox = computed(() => {
+    const rect = this.marquee();
+    if (!rect) return null;
+    const left = Math.max(0, this.x(rect.start));
+    const top = Math.max(0, rect.top - this.top());
+    return {
+      left,
+      top,
+      width: Math.max(1, Math.min(this.width(), this.x(rect.end)) - left),
+      height: Math.max(1, Math.min(this.height(), rect.bottom - this.top()) - top),
+    };
+  });
+  private readonly pan = new EdgeScroll((dx, dy) => {
+    const el = this.scrollport().nativeElement;
+    el.scrollBy(dx, dy);
+    this.scroll();
+  });
   private dragged = false;
   protected click(event: MouseEvent, bar: T) {
     if (event.detail && this.dragged) return;
@@ -170,7 +231,20 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   protected readonly barsInView = computed(() =>
     this.range().visible.map(({ bar, lane }) => ({ ...this.box(bar, lane), lane })),
   );
+  private readonly ruler = computed(() => this.axis()?.(this.start(), this.end(), this.unit()));
+  private span(interval: { start: number; end: number }) {
+    const x = Math.max(0, this.x(interval.start));
+    return { x, width: Math.min(this.width(), this.x(interval.end)) - x };
+  }
+  protected readonly periods = computed(
+    () => this.ruler()?.periods.map((p) => ({ ...p, ...this.span(p) })) ?? [],
+  );
+  protected readonly shade = computed(
+    () => this.ruler()?.shade.map((p) => ({ ...p, ...this.span(p) })) ?? [],
+  );
   protected readonly ticks = computed(() => {
+    const custom = this.ruler();
+    if (custom) return custom.ticks.map((t) => ({ ...t, x: this.x(t.time) }));
     const desired = this.tick() > 0 && Number.isFinite(this.tick()) ? this.tick() : 1;
     const interval = desired * Math.max(1, Math.ceil(MIN_TICK_SPACE / (this.unit() * desired)));
     // Repeated pixel deltas can leave a tick a fraction of a pixel behind the edge.
@@ -193,6 +267,48 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
             : Math.min(this.width(), this.x(g.end)) - Math.max(0, this.x(g.start)),
       })),
   );
+  private readonly availability = computed(() => {
+    const rule = this.collision();
+    if (rule === 'allow' && !this.unavailable().length) return null;
+    return new TimelineAvailability<T>(
+      rule === 'allow' ? [] : (this.editScope() ?? this.bars()),
+      this.unavailable(),
+      rule,
+    );
+  });
+  protected readonly closures = computed(() => {
+    const index = this.availability();
+    if (!index || !this.unavailable().length) return [];
+    const visible: {
+      c: TimelineClosure;
+      x: number;
+      y: number;
+      height: number;
+      width: number;
+      label: string;
+    }[] = [];
+    const append = (row: string | undefined, y: number, height: number) => {
+      for (const c of index.closures(row, this.start(), this.end())) {
+        const x = Math.max(0, this.x(c.start));
+        const width = Math.min(this.width(), this.x(c.end)) - x;
+        const label =
+          c.label + ' · ' + this.formatTime()(c.start) + ' – ' + this.formatTime()(c.end);
+        visible.push({ c, x, y, height, width, label });
+      }
+    };
+    append(undefined, 0, this.height());
+    for (const t of this.tracks())
+      append(t.row.id, this.rowTop(t.first), t.lanes.length * this.laneHeight());
+    return visible;
+  });
+  protected readonly blocker = computed(() => {
+    const conflict = this.preview()?.conflict;
+    return conflict?.reason === 'collision' ? conflict.id : null;
+  });
+  protected readonly blockedClosure = computed(() => {
+    const conflict = this.preview()?.conflict;
+    return conflict?.reason === 'unavailable' ? conflict.id : null;
+  });
   private readonly connections = computed(() => new TimelineConnections(this.links()));
   protected readonly paths = computed(() => {
     const items = this.layout().items;
@@ -236,6 +352,16 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     }
     return visible;
   });
+  /** Keep even a fully covered blocker visible on the moving bar. */
+  protected readonly clash = computed(() => {
+    const conflict = this.preview()?.conflict;
+    if (conflict?.reason !== 'collision' && conflict?.reason !== 'unavailable') return null;
+    const ghost = this.ghosts().find((item) => item.bar.id === conflict.movingId);
+    if (!ghost || conflict.end < this.start() || conflict.start > this.end()) return null;
+    const x = Math.max(0, this.x(conflict.start));
+    const right = Math.min(this.width(), this.x(conflict.end));
+    return { x, y: ghost.y, width: Math.max(1, right - x), height: ghost.height };
+  });
   private ghost(change: TimelineEdit<T>) {
     const { before, after, action } = change;
     const origin = this.layout().items.get(before.id);
@@ -264,6 +390,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   }
 
   constructor() {
+    this.destroy.onDestroy(() => this.pan.stop());
     afterNextRender(() => {
       const el = this.scrollport().nativeElement;
       el.scrollLeft = this.previous;
@@ -320,14 +447,60 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     };
   }
 
+  /** Centre a loaded, displayed bar in both dimensions without changing selection or focus. */
+  reveal(id: string): boolean {
+    const item = this.layout().items.get(id);
+    if (!item || this.drag || !this.width()) return false;
+    this.start.set((item.bar.start + item.bar.end - this.width() / this.unit()) / 2);
+    const el = this.scrollport().nativeElement;
+    el.scrollTop = (item.lane + 0.5) * this.laneHeight() - this.height() / 2;
+    this.scroll();
+    return true;
+  }
+
   protected scroll() {
     const el = this.scrollport().nativeElement;
-    if (this.drag) this.cancel();
+    const changed = this.top() !== el.scrollTop || this.previous !== el.scrollLeft;
     this.top.set(el.scrollTop);
     const delta = el.scrollLeft - this.previous;
     if (delta) this.start.update((start) => start + delta / this.unit());
     if (Math.abs(el.scrollLeft - SCROLL_CENTRE) > SCROLL_LIMIT) el.scrollLeft = SCROLL_CENTRE;
     this.previous = el.scrollLeft;
+    if (changed && this.drag?.moved) this.updateDrag(this.drag);
+  }
+
+  private origin(event: PointerEvent): PointerOrigin {
+    const rect = this.plot().nativeElement.getBoundingClientRect();
+    return {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      time: this.start() + (event.clientX - rect.left) / this.unit(),
+      top: this.top() + event.clientY - rect.top,
+      moved: false,
+      pointer: event,
+    };
+  }
+
+  protected beginBox(event: PointerEvent) {
+    if (
+      event.button !== 0 ||
+      !event.isPrimary ||
+      this.drag ||
+      this.selection() === null ||
+      (event.pointerType === 'touch' && !this.selecting()) ||
+      (event.target as Element).closest('.bar')
+    )
+      return;
+    this.dragged = false;
+    const el = this.scrollport().nativeElement;
+    el.setPointerCapture(event.pointerId);
+    el.focus({ preventScroll: true });
+    this.drag = {
+      ...this.origin(event),
+      action: 'select',
+      keep: event.ctrlKey || event.metaKey || event.shiftKey ? this.selection()! : [],
+    };
   }
 
   protected begin(event: PointerEvent, bar: T, lane: number) {
@@ -348,22 +521,56 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     this.drag = {
       ids,
       members,
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
+      ...this.origin(event),
       action,
       bar,
       lane,
-      moved: false,
     };
   }
   protected move(event: PointerEvent) {
     const drag = this.drag;
     if (!drag || drag.id !== event.pointerId) return;
-    const dx = event.clientX - drag.x,
-      dy = event.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return;
-    this.dragged = drag.moved = true;
+    if (!drag.moved) {
+      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < DRAG_THRESHOLD) return;
+      this.dragged = drag.moved = true;
+      // A virtualized source can disappear. Leave clicks on the original button until this point.
+      const el = this.scrollport().nativeElement;
+      if (event.type === 'pointermove') el.setPointerCapture(event.pointerId);
+      el.focus({ preventScroll: true });
+    }
+    drag.pointer = event;
+    this.updateDrag(drag);
+  }
+
+  private updateDrag(drag: Drag<T> | BoxDrag) {
+    const event = drag.pointer;
+    const rect = this.plot().nativeElement.getBoundingClientRect();
+    const x = Math.max(0, Math.min(this.width(), event.clientX - rect.left));
+    const y = Math.max(0, Math.min(this.height(), event.clientY - rect.top));
+    const time = this.start() + x / this.unit();
+    const top = this.top() + y;
+    if (this.autoScroll()) {
+      const vy =
+        drag.action === 'move' || drag.action === 'select' ? edgeSpeed(y, this.height()) : 0;
+      const limit = this.layout().height * this.laneHeight() - this.height();
+      const canPan = vy < 0 ? this.top() > 0 : this.top() < limit;
+      this.pan.update(edgeSpeed(x, this.width()), canPan ? vy : 0);
+    } else this.pan.stop();
+
+    if (drag.action === 'select') {
+      const start = Math.min(time, drag.time);
+      const end = Math.max(time, drag.time);
+      this.marquee.set({
+        start,
+        end,
+        top: Math.min(top, drag.top),
+        bottom: Math.max(top, drag.top),
+        keep: drag.keep,
+      });
+      this.marqueeChange.emit({ start, end, count: this.highlighted().size });
+      return;
+    }
+    const dy = top - drag.top;
     const lane = drag.lane + Math.round(dy / this.laneHeight());
     const tracks = this.layout().tracks;
     const index = lowerBound(tracks, (t) => t.first + t.lanes.length > lane);
@@ -371,22 +578,26 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       drag.action === 'move'
         ? (tracks[Math.min(index, tracks.length - 1)]?.row.id ?? drag.bar.row)
         : drag.bar.row;
-    const delta = dx / this.unit();
+    const delta = time - drag.time;
     let alignment;
-    if (this.edgeSnap() > 0 && !event.altKey && Math.abs(dx) >= DRAG_THRESHOLD) {
-      if (!drag.edges) {
+    if (this.edgeSnap() > 0 && !event.altKey && Math.abs(delta * this.unit()) >= DRAG_THRESHOLD) {
+      const range = this.range();
+      if (drag.edges?.range !== range) {
         const moving =
           this.linkMode() === 'ripple' && drag.action !== 'start'
             ? this.connections().downstream(drag.ids).visited
             : new Set(drag.ids);
-        drag.edges = new TimelineEdges(
-          this.range().visible.map((item) => item.bar),
-          moving,
-          this.start(),
-          this.end(),
-        );
+        drag.edges = {
+          range,
+          index: new TimelineEdges(
+            range.visible.map((item) => item.bar),
+            moving,
+            this.start(),
+            this.end(),
+          ),
+        };
       }
-      alignment = drag.edges.nearest(
+      alignment = drag.edges.index.nearest(
         drag.members,
         this.translate(drag.bar.row, row),
         drag.action,
@@ -411,12 +622,25 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     if (this.drag?.id !== event.pointerId) return;
     this.move(event);
     const change = this.preview();
+    if (this.marquee()) this.selection.set([...this.highlighted()]);
     if (change) this.commit(change);
     this.cancel();
   }
-  protected cancel() {
-    if (!this.drag) return;
+  protected lost(event: PointerEvent) {
+    // Ignore the button surrendering capture to the viewport.
+    if (event.target === event.currentTarget || !this.drag?.moved) this.cancel(event);
+  }
+  protected cancel(event?: PointerEvent) {
+    if (!this.drag || (event && this.drag.id !== event.pointerId)) return;
+    const id = this.drag.id;
     this.drag = undefined;
+    this.pan.stop();
+    const el = this.scrollport().nativeElement;
+    if (el.hasPointerCapture(id)) el.releasePointerCapture(id);
+    if (this.marquee()) {
+      this.marquee.set(null);
+      this.marqueeChange.emit(null);
+    }
     if (this.preview()) {
       this.preview.set(null);
       this.previewChange.emit(null);
@@ -428,6 +652,12 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     snapTime?: number,
   ): TimelineProposal<T> {
     const items = this.layout().items;
+    const scope = this.scope();
+    if (scope && ids.length > 1) {
+      for (const id of ids)
+        if (!items.has(id) && scope.has(id))
+          return { ...change, related: [], conflict: { reason: 'filtered', id } };
+    }
     const group =
       ids.length > 1
         ? { ids, destination: this.translate(change.before.row, change.after.row) }
@@ -435,11 +665,14 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     const result = this.connections().plan(
       change,
       this.linkMode(),
-      (id) => items.get(id)?.bar,
+      (id) => items.get(id)?.bar ?? scope?.get(id),
       group,
     );
     const proposal = snapTime === undefined ? result : { ...result, snapTime };
-    if (proposal.conflict || this.canEdit()(proposal)) return proposal;
+    if (proposal.conflict) return proposal;
+    const conflict = this.availability()?.conflict(proposal);
+    if (conflict) return { ...proposal, conflict };
+    if (this.canEdit()(proposal)) return proposal;
     return { ...proposal, conflict: { reason: 'rejected', id: change.before.id } };
   }
   private commit(change: TimelineProposal<T>) {

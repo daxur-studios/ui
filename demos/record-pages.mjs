@@ -22,7 +22,8 @@ for (const [index, key] of keys.entries()) {
       'run',
       'demos/pages.demo.mjs',
       '--fps',
-      '20',
+      // Keep the full narrated schedule within the recorder's 512 MiB frame budget.
+      key.startsWith('gantt') ? '12' : '20',
       '--out',
       'artifacts/videos/' + key,
       '--json',

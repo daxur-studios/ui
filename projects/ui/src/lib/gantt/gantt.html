@@ -6,6 +6,11 @@
   aria-label="Timeline"
   (scroll)="scroll()"
   (keydown.escape)="escape()"
+  (window:blur)="cancel()"
+  (pointermove)="move($event)"
+  (pointerup)="finish($event)"
+  (pointercancel)="cancel($event)"
+  (lostpointercapture)="lost($event)"
 >
   <div
     class="space"
@@ -38,12 +43,30 @@
           </div>
         }
       </div>
-      <div class="axis" [style.left.px]="sidebarWidth()" [style.height.px]="header">
+      <div
+        class="axis"
+        [class.tiered]="!!axis()"
+        [style.left.px]="sidebarWidth()"
+        [style.height.px]="header"
+      >
+        @for (p of periods(); track p.start) {
+          <b [style.left.px]="p.x" [style.width.px]="p.width" [title]="p.label">{{ p.label }}</b>
+        }
         @for (t of ticks(); track t.time) {
           <span [style.left.px]="t.x">{{ t.label }}</span>
         }
       </div>
-      <div class="plot" [style.top.px]="header" [style.left.px]="sidebarWidth()">
+      <div
+        #plot
+        class="plot"
+        [class.selecting]="selecting() && selection() !== null"
+        (pointerdown)="beginBox($event)"
+        [style.top.px]="header"
+        [style.left.px]="sidebarWidth()"
+      >
+        @for (s of shade(); track s.start) {
+          <i class="shade" [style.left.px]="s.x" [style.width.px]="s.width"></i>
+        }
         @for (t of ticks(); track t.time) {
           <i class="grid" [style.left.px]="t.x"></i>
         }
@@ -65,13 +88,30 @@
             <span>{{ g.label }}</span>
           </div>
         }
+        @for (band of closures(); track band.c.id) {
+          <div
+            class="closure"
+            [attr.data-closure]="band.c.id"
+            [class.blocker]="blockedClosure() === band.c.id"
+            [style.left.px]="band.x"
+            [style.width.px]="band.width"
+            [style.top.px]="band.y"
+            [style.height.px]="band.height"
+            [title]="band.label"
+          >
+            <span>{{ band.c.label }}</span>
+            <span class="period"
+              >{{ formatTime()(band.c.start) }} – {{ formatTime()(band.c.end) }}</span
+            >
+          </div>
+        }
         <svg aria-hidden="true">
           @for (p of paths(); track p.link) {
             <path [attr.d]="p.d" />
           }
         </svg>
         @let snapTime = preview()?.snapTime;
-        @if (snapTime !== undefined) {
+        @if (snapTime != null) {
           <i class="magnet" [style.left.px]="x(snapTime)"></i>
         }
         @for (item of barsInView(); track item.bar.id) {
@@ -80,12 +120,13 @@
             type="button"
             class="bar"
             [attr.data-id]="b.id"
-            [attr.aria-pressed]="selection() === null ? null : selected().has(b.id)"
+            [attr.aria-pressed]="selection() === null ? null : highlighted().has(b.id)"
             [attr.data-kind]="b.kind"
             [attr.aria-label]="item.label"
             [title]="item.label"
             [class.point]="b.end === b.start"
             [class.movable]="b.movable"
+            [class.blocker]="blocker() === b.id && !sources().has(b.id)"
             [class.source]="sources().has(b.id)"
             [style.left.px]="item.x"
             [style.top.px]="item.y"
@@ -94,10 +135,6 @@
             (click)="click($event, b)"
             (keydown)="key($event, b)"
             (pointerdown)="begin($event, b, item.lane)"
-            (pointermove)="move($event)"
-            (pointerup)="finish($event)"
-            (pointercancel)="cancel()"
-            (lostpointercapture)="cancel()"
           >
             @if (barTemplate(); as tpl) {
               <ng-container
@@ -117,12 +154,23 @@
             }
           </button>
         }
+        @if (marqueeBox(); as box) {
+          <div
+            class="marquee"
+            aria-hidden="true"
+            [style.left.px]="box.left"
+            [style.top.px]="box.top"
+            [style.width.px]="box.width"
+            [style.height.px]="box.height"
+          ></div>
+        }
         @if (preview(); as p) {
           <div class="proposal" [class.invalid]="!!p.conflict" aria-hidden="true">
             @for (g of ghosts(); track g.bar.id) {
               <div
                 class="bar ghost"
                 [attr.data-preview]="g.bar.id"
+                [class.blocker]="blocker() === g.bar.id"
                 [class.linked]="
                   g.bar.id !== p.before.id && !(p.groupSize && selected().has(g.bar.id))
                 "
@@ -151,6 +199,15 @@
                 />
               }
             </svg>
+            @if (clash(); as area) {
+              <i
+                class="clash"
+                [style.left.px]="area.x"
+                [style.width.px]="area.width"
+                [style.top.px]="area.y"
+                [style.height.px]="area.height"
+              ></i>
+            }
           </div>
         }
       </div>

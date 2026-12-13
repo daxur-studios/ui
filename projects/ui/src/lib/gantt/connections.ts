@@ -1,13 +1,17 @@
+import type { TimelineAvailabilityConflict } from './availability';
 import type { TimelineBar, TimelineEdit, TimelineLink } from './timeline';
 
 /** Arrows alone, ordered endpoints, or ordered endpoints with a linked time shift. */
 export type TimelineLinkMode = 'visual' | 'validate' | 'ripple';
 
 /** Identify the blocking bar so the host can explain a rejected pointer or keyboard edit. */
-export interface TimelineConflict {
-  reason: 'locked' | 'missing' | 'cycle' | 'order' | 'row' | 'rejected';
+interface ConnectionConflict {
+  reason: 'locked' | 'missing' | 'cycle' | 'order' | 'row' | 'filtered' | 'rejected';
   id: string;
 }
+
+/** First failed connection, availability check or application veto. */
+export type TimelineConflict = ConnectionConflict | TimelineAvailabilityConflict;
 
 /** The primary edit and all its dependent moves form one indivisible operation. */
 export interface TimelineProposal<T extends TimelineBar = TimelineBar> extends TimelineEdit<T> {
@@ -84,7 +88,7 @@ export class TimelineConnections {
     group?: TimelineGroup,
   ): TimelineProposal<T> {
     const related: TimelineEdit<T>[] = [];
-    const blocked = (reason: TimelineConflict['reason'], id: string) => ({
+    const blocked = (reason: ConnectionConflict['reason'], id: string) => ({
       ...edit,
       related: [],
       conflict: { reason, id },

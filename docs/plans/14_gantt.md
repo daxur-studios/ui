@@ -17,6 +17,8 @@ Give apps control of the data, time unit, appearance, validation and persistence
 - [x] Verify layout and browser behaviour, document integration and capture a narrated walkthrough.
 - [x] Preview linked moves and end trims on flights and footage. Validate the entire proposal, support single edits and undo a chain in one step.
 - [x] Move a selection by pointer or keyboard, keep relative rows, snap to nearby bar edges and undo the whole change. Check touch and shared Ripple followers.
-
-Future candidates include resource constraints and calendar-aware tick generation.
+- [x] Draw selection boxes and scroll at the edges while selecting, moving or trimming. Verify cancellation, paging and touch panning.
+- [x] Make occupied slots and resource or global closures optional. Explain the blocking bar or period before a drop and reject invalid group moves and keyboard edits atomically.
+- [x] Filter and order rows, keep selected IDs, navigate through selections and validate against hidden bookings.
+- [x] Show UTC days, weeks and months, shade time outside working hours and open days from compact summaries.
 
