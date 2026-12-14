@@ -15,6 +15,16 @@ for (const [index, key] of keys.entries()) {
       message: key,
     }),
   );
+  if (pages[key].walkthrough) {
+    try {
+      const { recordWalkthrough } = await import('./record-walkthrough.mjs');
+      await recordWalkthrough(key, pages[key]);
+    } catch (error) {
+      console.error(error);
+      process.exitCode = 1;
+    }
+    continue;
+  }
   const run = spawnSync(
     process.execPath,
     [

@@ -1,0 +1,228 @@
+<dialog #sheet aria-labelledby="review-title" (cancel)="$event.preventDefault(); dismiss.emit()">
+  @let plan = result();
+  @let primary = plan.proposal;
+  <header>
+    <small>FLEET &nbsp; / &nbsp; LOCAL DRAFT · UTC</small>
+    <h2 id="review-title">Review {{ primary.action === 'move' ? 'move' : 'resize' }}</h2>
+    <div
+      class="summary"
+      aria-live="polite"
+      aria-atomic="true"
+      [class.blocked]="
+        plan.count ||
+        invalidTime() ||
+        state() === 'stale' ||
+        state() === 'rejected' ||
+        state() === 'unknown'
+      "
+    >
+      {{ plan.edits.length }} {{ plan.edits.length === 1 ? 'item' : 'items' }} ·
+      @if (state() === 'stale') {
+        Schedule changed · Review required
+      } @else if (state() === 'checking') {
+        Checking aircraft and crew…
+      } @else if (state() === 'saving') {
+        Saving changes…
+      } @else if (state() === 'unknown') {
+        Reply lost · Save status unknown
+      } @else if (state() === 'rejected') {
+        Save rejected · Nothing applied
+      } @else if (invalidTime()) {
+        Enter a time
+      } @else if (plan.count) {
+        {{ plan.count }} {{ plan.count === 1 ? 'conflict' : 'conflicts' }}
+      } @else {
+        {{ plan.changed ? 'Ready to apply' : 'No changes' }}
+      }
+    </div>
+    @switch (state()) {
+      @case ('stale') {
+        <div class="warning" role="alert">
+          <b>Another planner updated the schedule</b>
+          <p>{{ change() }}</p>
+          <p>
+            Review keeps your target time and recalculates group offsets. Your draft is unsaved.
+          </p>
+        </div>
+      }
+      @case ('unknown') {
+        <p>
+          Check the original request before making another move. The chart shows the last confirmed
+          schedule.
+        </p>
+      }
+      @case ('rejected') {
+        <p>
+          Demo permission denied for this request. Your draft is still here. Review it or try again.
+        </p>
+      }
+    }
+  </header>
+  <div class="body" tabindex="-1">
+    <fieldset [disabled]="locked()">
+      <details>
+        <summary>Simulate a schedule update</summary>
+        <div class="options">
+          <button (click)="simulate.emit('booking')">
+            Another planner moves {{ primary.before.code }}
+          </button>
+          <button [disabled]="!canHold()" (click)="simulate.emit('hold')">
+            Reserve proposed slot
+          </button>
+          @if (!canHold()) {
+            <p>Choose a time or aircraft with a vacant slot to reserve it.</p>
+          }
+          <label
+            >On next apply
+            <select [value]="simulation()" (change)="simulation.set($any($event.target).value)">
+              <option value="normal">Normal save</option>
+              <option value="checking">Update during checks</option>
+              <option value="saving">Update during save</option>
+              <option value="reject">Reject request</option>
+              <option value="lost">Lose save reply</option>
+            </select>
+          </label>
+        </div>
+      </details>
+      <label class="time">
+        <span
+          >{{ primary.before.code }} · {{ date(originalTime()) }}<br />
+          {{ edge() === 'start' ? 'Start' : 'End' }} time (UTC)
+        </span>
+        <input
+          type="time"
+          autofocus
+          required
+          aria-label="Proposed time UTC"
+          [value]="clock(originalTime())"
+          (input)="retime($any($event.target).value)"
+        />
+      </label>
+      @if (draft().followers.length && primary.after.end !== primary.before.end) {
+        <div class="links">
+          <b>Linked work · {{ draft().followers.length }}</b>
+          <p>Choose which items to shift by {{ primary.after.end - primary.before.end }} min.</p>
+          @for (leg of draft().followers; track leg.id) {
+            <button
+              [disabled]="!leg.movable"
+              [attr.aria-pressed]="draft().included.has(leg.id)"
+              (click)="include(leg.id)"
+            >
+              {{
+                !leg.movable ? 'Locked' : draft().included.has(leg.id) ? '✓ Included' : '+ Include'
+              }}
+              {{ leg.code }} · {{ clock(leg.start) }}
+            </button>
+          }
+        </div>
+      }
+      @for (reason of plan.blockers; track $index) {
+        <div class="warning" role="alert">{{ reason }}</div>
+      }
+      @for (edit of plan.edits; track edit.before.id; let i = $index) {
+        @let old = edit.before;
+        @let leg = edit.after;
+        <article [attr.aria-label]="leg.code">
+          <h3>
+            {{ leg.code }} <span>{{ leg.label }}</span>
+          </h3>
+          <div class="was">
+            {{ state() === 'stale' ? 'At review' : 'Current' }} · {{ old.row }} ·
+            {{ interval(old) }}
+          </div>
+          <div class="to">Proposed · {{ interval(leg) }}</div>
+          @if (edit.action === 'move') {
+            <label
+              >Aircraft
+              <select
+                [attr.aria-label]="'Aircraft for ' + leg.code"
+                (change)="assignAircraft(leg, $any($event.target).value)"
+              >
+                @for (row of aircraft()[i]; track row.id) {
+                  <option [value]="row.id" [selected]="row.id === leg.row">
+                    {{ row.id }} · {{ row.group }} · {{ row.state }}
+                  </option>
+                }
+              </select>
+            </label>
+          } @else {
+            <p>Aircraft · {{ leg.row }}</p>
+          }
+          @if (leg.kind === 'leg') {
+            @let pair = assigned(leg);
+            @if (draft().crews.has(leg.id)) {
+              <div class="was">
+                Was {{ assigned(old).Captain }} / {{ assigned(old)['First officer'] }}
+              </div>
+            }
+            <div class="pair">{{ pair.Captain }} / {{ pair['First officer'] }}</div>
+            @if (draft().crews.has(leg.id)) {
+              <button (click)="assignCrew(leg.id)">Restore original crew</button>
+            }
+            @for (issue of plan.issues[i]; track $index) {
+              <div class="warning">
+                {{ issue.existing ? 'Existing' : 'New' }} · {{ issue.text }}
+              </div>
+            } @empty {
+              <div class="clear">✓ Crew checks passed</div>
+            }
+            @if (plan.issues[i].length) {
+              @let options = choices()[i];
+              <div class="options">
+                <b>Alternative crews</b>
+                @for (
+                  option of options.slice(0, limit);
+                  track option.pair.Captain + option.pair['First officer']
+                ) {
+                  <button (click)="assignCrew(leg.id, option.pair)">
+                    <span>{{ option.pair.Captain }} / {{ option.pair['First officer'] }}</span>
+                    <strong>{{ option.changed === 1 ? '1 swap' : '2 swaps' }}</strong>
+                  </button>
+                } @empty {
+                  <p>No available pair for this time and aircraft.</p>
+                }
+                @if (options.length > limit) {
+                  <select
+                    [attr.aria-label]="'All available crews for ' + leg.code"
+                    (change)="assignCrew(leg.id, options[+$any($event.target).value].pair)"
+                  >
+                    <option value="" disabled selected>
+                      All {{ options.length }} available pairs
+                    </option>
+                    @for (option of options; track $index) {
+                      <option [value]="$index">
+                        {{ option.pair.Captain }} / {{ option.pair['First officer'] }}
+                      </option>
+                    }
+                  </select>
+                }
+              </div>
+            }
+          }
+        </article>
+      }
+    </fieldset>
+    <p>
+      Demo checks cover slots, links, shifts, pairings and qualifications. Location and travel time
+      are unchecked.
+    </p>
+  </div>
+  <footer>
+    <button [disabled]="state() === 'saving' || state() === 'unknown'" (click)="dismiss.emit()">
+      Cancel
+    </button>
+    @if (state() === 'stale') {
+      <button class="apply" (click)="refresh.emit()">Review latest</button>
+    } @else if (state() === 'unknown') {
+      <button class="apply" (click)="reconcile.emit()">Check save result</button>
+    } @else {
+      <button
+        class="apply"
+        [disabled]="locked() || invalidTime() || plan.count || !plan.changed"
+        (click)="submit()"
+      >
+        Apply changes
+      </button>
+    }
+  </footer>
+</dialog>

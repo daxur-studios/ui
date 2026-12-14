@@ -172,6 +172,8 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   readonly edit = output<TimelineProposal<T>>();
   readonly blocked = output<TimelineProposal<T>>();
   readonly previewChange = output<TimelineProposal<T> | null>();
+  /** Paint the host's checked or retained draft without committing or echoing it as a gesture. */
+  readonly reviewProposal = input<TimelineProposal<T> | null>(null);
   readonly windowChange = output<TimelineWindow>();
 
   private readonly scrollport = viewChild.required<ElementRef<HTMLElement>>('scrollport');
@@ -183,6 +185,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   private drag?: Drag<T> | BoxDrag | RowDrag;
   private readonly injector = inject(Injector);
   private readonly grips = viewChildren<ElementRef<HTMLButtonElement>>('grip');
+  private readonly barButtons = viewChildren<ElementRef<HTMLButtonElement>>('barButton');
   protected readonly rowDrop = signal<{
     row: TimelineRow;
     y: number;
@@ -249,7 +252,8 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     const offset = index.get(to)! - index.get(from)!;
     return (row: string) => rows[index.get(row)! + offset]?.id;
   }
-  protected readonly preview = signal<TimelineProposal<T> | null>(null);
+  private readonly gesture = signal<TimelineProposal<T> | null>(null);
+  protected readonly preview = computed(() => this.reviewProposal() ?? this.gesture());
   protected readonly header = METRICS.header;
   protected readonly handleWidth = HANDLE_THRESHOLD;
   protected readonly width = computed(() => Math.max(0, this.size().width - this.sidebarWidth()));
@@ -543,6 +547,20 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     return true;
   }
 
+  /** Restore keyboard focus by stable identity after repacking, revealing distant bars as needed. */
+  focusBar(id: string): boolean {
+    const find = () =>
+      this.barButtons().find((ref) => ref.nativeElement.dataset['id'] === id)?.nativeElement;
+    const button = find();
+    if (button) {
+      button.focus({ preventScroll: true });
+      return true;
+    }
+    if (!this.reveal(id)) return false;
+    afterNextRender(() => find()?.focus({ preventScroll: true }), { injector: this.injector });
+    return true;
+  }
+
   protected scroll() {
     const el = this.scrollport().nativeElement;
     const changed = this.top() !== el.scrollTop || this.previous !== el.scrollLeft;
@@ -758,7 +776,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       !!alignment,
     );
     const proposal = change && this.plan(change, drag.ids, alignment?.time);
-    this.preview.set(proposal);
+    this.gesture.set(proposal);
     this.previewChange.emit(proposal);
   }
   protected finish(event: PointerEvent) {
@@ -771,7 +789,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       if (original.length === rows.length && original.every((r, i) => r.id === rows[i].id))
         this.rowMove.emit(row);
     }
-    const change = this.preview();
+    const change = this.gesture();
     if (this.marquee()) this.selection.set([...this.highlighted()]);
     if (change) this.commit(change);
     this.cancel();
@@ -792,11 +810,18 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       this.marquee.set(null);
       this.marqueeChange.emit(null);
     }
-    if (this.preview()) {
-      this.preview.set(null);
+    if (this.gesture()) {
+      this.gesture.set(null);
       this.previewChange.emit(null);
     }
   }
+  /** Start an exact move from a host action using the same selection and guards as a drag. */
+  proposeMove(id: string): TimelineProposal<T> | null {
+    const before = this.layout().items.get(id)?.bar;
+    if (!before?.movable || this.drag) return null;
+    return this.plan({ before, after: before, action: 'move' });
+  }
+
   private plan(
     change: TimelineEdit<T>,
     ids = this.groupIds(change.before, change.action),

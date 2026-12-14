@@ -30,6 +30,7 @@ export class ViewUrl {
         const url = new URL(this.initial);
         for (const key of [
           'view',
+          'review',
           't',
           'row',
           'q',

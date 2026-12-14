@@ -2,9 +2,11 @@
 
 **TL;DR** Use `UiGantt` from `@daxur-studios/ui` for a horizontal time axis with resource rows. Start with the three files below. Share the styling and time conversions across screens. Keep each screen's data, permissions, search and save behaviour in the app.
 
-**Prompt to paste into a work repo**
+**For an agent working from this package**
 
-> Read `node_modules/@daxur-studios/ui/GANTT.md`. Implement **[screen]** using **[data source]**. Rows represent **[resource]**, bars represent **[event]**. Enable **[actions]**. Follow this app's existing theme, time zone, permissions, routing and test conventions. Reuse any shared timeline styling and adapters. Keep unspecified edits disabled. Run the relevant checks below and report what still uses sample data.
+1. Inspect the requested screen and its data source. Identify the resource represented by each row, the occurrence represented by each bar and the actions the user can perform. Keep unspecified edits disabled.
+2. Follow the app's existing theme, time zone, permissions, routing and test conventions. Reuse its shared timeline styling and adapters. For shared editing, start with [draft recovery](#keep-drafts-safe-during-refresh).
+3. Run the relevant checks below and report anything still using sample data. For narrated demos, follow the recording guidance in the draft recovery section. This guide stands alone without the demo repository or a chat transcript.
 
 ## 1. Pick the closest screen
 
@@ -175,10 +177,39 @@ Move the section's token declarations into one shared schedule class. Reuse a sh
 | Select several | Bind `[(selection)]` to an array signal. Modifier-click or drag a box in empty space. Offer a `[selecting]` toggle for touch. Clear with `[]`. |
 | Link bars | Pass `{from, to}` bar IDs in `[links]`. `visual` draws arrows, `validate` also checks ordering, `ripple` also moves followers by the change in end time. |
 | Explain a move | Read `(previewChange)` until it emits null. Use `(blocked)` for rejected edits. Keep `[canEdit]` synchronous and free of side effects. |
+| Review before applying | Keep the draft in the host. Bind `[reviewProposal]` to the checked proposal to retain ghosts and SVG paths. Use `chart.proposeMove(id)` to open an exact editor without a gesture. |
 | Filter and reorder | Keep the original array in `[editScope]`. Pass projected rows and bars for display. Use `groupTimeline` for folds, `[reorderable]="true"` and `(rowMove)` with `reorderTimelineRows` for order. |
 | Persist or undo | Handle `(edit)` once. Validate and save the primary and every `related` edit atomically. Keep all `before` values together for undo. On rejection restore or refetch the authoritative records and explain why. |
 
 Keep all relevant links, closures and hidden bookings available. Filtering a selected member can block a group edit. Show hidden selection counts and offer Clear. Apply authorisation and conflict checks on the server, including destinations outside loaded pages. A blank area may still be loading.
+
+### Review a group before applying
+
+1. Keep the displayed schedule unchanged. During a gesture, use `(previewChange)` for fast local checks. On `(edit)`, retain the proposal separately from that transient value, which clears after release. To start from a button, `chart.proposeMove(id)` returns the same selection at its original position or null if unavailable. Inspect any conflict. A rejected group may have an empty `related` list. Never apply the remaining primary by itself.
+2. Show the old and new time and resource for every member of `[proposal, ...proposal.related]`. For optional followers use `linkMode="visual"` and explicitly validate every affected incoming and outgoing link in the host. Include followers by choice and carry the end delta once. Keep stable occurrence IDs even across midnight.
+3. Check a single replacement snapshot with all old positions vacated. For example, `[...new TimelineAvailability(allBars, closures, 'block').conflicts(proposal)]` enumerates all slot issues. Keep hidden bookings in scope. Check each alternative against the other proposed changes. Distinguish pre-existing problems from new ones in text.
+4. Bind the checked draft to `[reviewProposal]`. This input only paints. It takes precedence over the live gesture and never emits an edit. Use a modal or otherwise prevent a second edit while reviewing. Hold the proposal through validation and save. On rejection retain the selection and explain the issue. On acceptance replace from the server response. On Cancel discard only the draft. Clear the input and call `chart.focusBar(id)` after rendering, revealing hidden rows first.
+
+### Keep drafts safe during refresh
+
+The host owns the following workflow. Use the same handler for drag, keyboard, grid and inspector actions. The packaged chart emits intent and paints the retained proposal. The fictional fleet dialog and service are demo code.
+
+| Event | Host behaviour |
+| --- | --- |
+| Start a move | Capture stable occurrence IDs, the selected group, base versions, original values and requested changes. Keep the draft outside any paged data cache. |
+| Refresh during drag | Hold the visible geometry steady. Indicate a pending update. On release, keep the proposal and compare against the newer snapshot. On pointer cancellation still publish the refresh. |
+| Relevant booking or resource changes | Disable Apply. Show original, latest and proposed values with dates and zone. Offer Review latest and Cancel. Preserve the user's choices. Explain how group positions change before requiring another explicit Apply. If a member disappeared, block the group. |
+| Apply | Freeze the reviewed request under one operation ID. Check all versions, permissions, dependencies and resource occupancy together at the write boundary, including vacant slots newly taken by another user. Save all members or none. A successful preview cannot guarantee a successful save. |
+| Checking or saving | Keep the draft visible. Ignore late responses for abandoned checks. Once submitted, prevent duplicate submission. Closing a dialog cannot cancel a write already sent. |
+| Rejected or stale | Keep the user's selection and draft. Display the reason and latest confirmed schedule. A revised request gets a new operation ID. |
+| Reply lost | Show an unknown outcome. Query the receipt by original operation ID or retry the identical command with the same ID on an idempotent service. Never resend under a new ID to discover the outcome. |
+| Confirmed | Publish the authoritative result, restore focus by ID, announce the change and allow a revision-checked undo only when supported. A later refresh must never be overwritten by an old undo. |
+
+**Acceptance check.** In the source demo at `/gantt?review=1`, enable **Update on drag**. Drag DX 304 from 09:15 to 09:35 UTC. A second planner changes it to 09:20. Review latest must retain 09:35. Cancel leaves 09:20. Apply then Undo also leaves 09:20. In the review sheet, expand **Simulate a schedule update** to reserve a vacant destination, reject a request or lose a save reply. Check that one reconciliation adds only one undo.
+
+The sample uses one in-memory schedule version and one simulated planner per page. Reload clears everything. A shared app needs durable server-side receipts, authorisation, resource concurrency checks and recovery after reload. Keep any pending operation identifiers in storage approved by the host.
+
+**Recording this workflow in a separate project.** Use the approved Stop Motion UI package's `skills/adopt-stop-motion-capture/SKILL.md`. Verify `guidedSteps` in `doctor --host-page --json`. Run a dedicated narrated Playwright walkthrough with synthetic data. Point at the original bar, drag to the intended time, assert the preview before release, point at the newer booking and then the retained draft. Check the confirmed result and the time after Undo. Use one short thought per target, the recorder's default motion and the project's approved speech provider. Inspect the encoded video and continuity report. Keep normal Playwright tests independent of recording.
 
 ## 4. Add paging and Find only where needed
 

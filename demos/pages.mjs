@@ -48,6 +48,218 @@ const nextSeed = (id, text, narration) => async (page, demo) => {
 };
 export const pages = {
   ...gamePages,
+  'gantt-recovery': {
+    route: '/gantt?review=1',
+    intro: 'What happens if two planners move the same flight?',
+    async walkthrough(page) {
+      const flight = page.locator('button[data-id="DX 304"]');
+      const arm = page.getByRole('button', { name: 'Update on drag' });
+      const sheet = page.getByRole('dialog', { name: 'Review move' });
+      const change = sheet.getByRole('alert').filter({ hasText: 'Another planner' });
+      const proposed = sheet.locator('.to').filter({ hasText: '09:35' });
+      /** Twenty minutes at the default detailed zoom. */
+      const later = { offset: { x: 20 * 1.8 } };
+      await flight.filter({ hasText: '09:15' }).waitFor();
+      return [
+        {
+          id: 'arm',
+          target: arm,
+          label: 'Simulate a second planner',
+          narration: 'Turn on a simulated update for the next drag.',
+          click: true,
+          ready: () => arm.and(page.locator('[aria-pressed="true"]')).waitFor(),
+        },
+        {
+          id: 'original',
+          target: flight,
+          label: 'Paris · 09:15',
+          narration: 'The Paris flight leaves at nine fifteen.',
+          point: true,
+        },
+        {
+          id: 'drag',
+          target: flight,
+          label: '09:15 → 09:35',
+          narration: 'Move it twenty minutes later, to nine thirty five.',
+          drag: later,
+          beforeDrop: async () => {
+            await page.locator('output').filter({ hasText: 'Release to compare' }).waitFor();
+            await page.locator('[data-preview="DX 304"]').filter({ hasText: '09:35' }).waitFor();
+          },
+          ready: async () => {
+            await change.filter({ hasText: '09:20' }).waitFor();
+            await flight.filter({ hasText: '09:20' }).waitFor();
+          },
+        },
+        {
+          id: 'changed',
+          target: change,
+          side: 'left',
+          label: 'Now booked · 09:20',
+          narration: 'While we dragged, another planner booked nine twenty.',
+        },
+        {
+          id: 'draft',
+          target: proposed,
+          side: 'left',
+          label: 'Our draft · 09:35',
+          narration: 'Our draft still says nine thirty five.',
+        },
+        {
+          id: 'review',
+          target: sheet.getByRole('button', { name: 'Review latest' }),
+          side: 'left',
+          label: 'Check the new schedule',
+          narration: 'Review the change before deciding.',
+          click: true,
+          ready: async () => {
+            await sheet.locator('.was').filter({ hasText: '09:20' }).waitFor();
+            await proposed.waitFor();
+            await sheet.getByText(/Ready to apply/).waitFor();
+          },
+        },
+        {
+          id: 'compare',
+          target: sheet.getByRole('article', { name: 'DX 304' }),
+          side: 'left',
+          label: '09:20 → 09:35',
+          narration: 'The difference is now fifteen minutes. The crew is available.',
+        },
+        {
+          id: 'apply',
+          target: sheet.getByRole('button', { name: 'Apply changes' }),
+          side: 'left',
+          label: 'Confirm our move',
+          narration: 'Apply the revised move.',
+          click: true,
+          ready: async () => {
+            await flight.filter({ hasText: '09:35' }).waitFor();
+            await page.locator('output').filter({ hasText: 'Confirmed locally' }).waitFor();
+          },
+        },
+        {
+          id: 'accepted',
+          target: flight,
+          label: 'Confirmed · 09:35',
+          narration: 'Nine thirty five is confirmed.',
+        },
+        {
+          id: 'undo',
+          target: page.getByRole('button', { name: /Undo/ }),
+          label: 'Undo our move',
+          narration: 'Undo just our change.',
+          click: true,
+          ready: () => flight.filter({ hasText: '09:20' }).waitFor(),
+        },
+        {
+          id: 'restored',
+          target: flight,
+          label: 'Preserved · 09:20',
+          narration: 'The other planner’s nine twenty booking is still there.',
+        },
+      ];
+    },
+  },
+  'gantt-review': {
+    route: '/gantt',
+    intro: 'Can we leave Amsterdam forty minutes earlier?',
+    async walkthrough(page) {
+      const flight = page.locator('button[data-id="DX 105"]');
+      const sheet = page.getByRole('dialog', { name: 'Review move' });
+      const busy = page.locator('button[data-id="DX 612"]').filter({ hasText: '08:03' });
+      const output = (hasText) => page.locator('output').filter({ hasText }).waitFor();
+      /** Forty minutes at the initial 1.8 pixels per minute. Preview and drag share this offset. */
+      const earlier = { offset: { x: -40 * 1.8 } };
+      await flight.filter({ hasText: '08:30' }).waitFor();
+      return [
+        {
+          id: 'review-mode',
+          target: page.getByRole('button', { name: 'Review moves' }),
+          label: 'Review moves',
+          narration: 'Turn on Review moves to check the plan before applying it.',
+          click: true,
+          ready: () => output('Slot and crew checks on'),
+        },
+        {
+          id: 'from',
+          target: flight,
+          label: 'DX 105 · 08:30',
+          narration: 'This flight leaves at eight thirty.',
+          point: true,
+        },
+        {
+          id: 'to',
+          target: flight,
+          drag: earlier,
+          label: '07:50 ← 08:30',
+          narration: 'Drag it left to seven fifty.',
+          beforeDrop: async () => {
+            await output('Sam Dale · Busy · DX 612');
+            await page.locator('[data-preview="DX 105"]').filter({ hasText: '07:50' }).waitFor();
+            await busy.waitFor();
+          },
+          ready: async () => {
+            await sheet.filter({ hasText: '2 conflicts' }).waitFor();
+            await sheet.getByText('Existing · Pairing restriction').waitFor();
+          },
+        },
+        {
+          id: 'clash',
+          target: busy,
+          label: 'Sam busy until 08:03',
+          narration: 'Sam is still on the Madrid flight until eight oh three.',
+        },
+        {
+          id: 'review-crew',
+          target: sheet.getByText(/New · Sam Dale · Busy · DX 612/),
+          side: 'left',
+          label: 'New · 13 min overlap',
+          narration: 'That adds a thirteen minute overlap to an existing crew pairing problem.',
+        },
+        {
+          id: 'choose-crew',
+          target: sheet.getByRole('button', { name: /Ada Ross \/ Ben Lee/ }),
+          label: 'Sam → Ben Lee',
+          side: 'left',
+          narration: 'Keep Ada and replace Sam with Ben Lee.',
+          click: true,
+          ready: async () => {
+            await sheet.filter({ hasText: 'Ready to apply' }).waitFor();
+            await sheet.getByText('Ada Ross / Ben Lee', { exact: true }).waitFor();
+          },
+        },
+        {
+          id: 'confirm',
+          target: sheet.getByRole('button', { name: 'Apply changes' }),
+          side: 'left',
+          label: 'Apply both changes',
+          narration: 'Both conflicts clear. Apply the new time and crew together.',
+          click: true,
+          ready: () => flight.filter({ hasText: '07:50' }).waitFor(),
+        },
+        {
+          id: 'result',
+          target: flight,
+          label: 'DX 105 · 07:50',
+          narration: 'The departure now reads seven fifty.',
+        },
+        {
+          id: 'restore',
+          target: page.getByRole('button', { name: /Undo/ }),
+          label: 'Undo both changes',
+          narration: 'One undo restores the original crew and departure.',
+          click: true,
+          ready: () => flight.filter({ hasText: '08:30' }).waitFor(),
+        },
+        {
+          id: 'restored',
+          target: flight,
+          label: 'Restored · 08:30',
+          narration: 'Back to eight thirty.',
+        },
+      ];
+    },
+  },
   'gantt-assignments': {
     route: '/gantt',
     intro: 'Follow the Amsterdam return flight, leaving at eight thirty on the first row.',

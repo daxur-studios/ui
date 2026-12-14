@@ -83,21 +83,25 @@ export class TimelineAvailability<T extends TimelineBar = TimelineBar> {
 
   /** Check the whole proposal atomically. Old locations of moving bars are vacant. */
   conflict(proposal: TimelineProposal<T>): TimelineAvailabilityConflict | undefined {
+    return this.conflicts(proposal).next().value;
+  }
+
+  /** Iterate every blocked interval for review. The drag path can stop after the first. */
+  *conflicts(proposal: TimelineProposal<T>): Generator<TimelineAvailabilityConflict, undefined> {
     const changes = [proposal.after, ...proposal.related.map((edit) => edit.after)];
     const moved = new Set(changes.map((bar) => bar.id));
     const destinations = this.occupied && changes.length > 1 ? new Intervals(changes) : undefined;
     const seen = new Set<string>();
     for (const bar of changes) {
       const { row, start, end, id: movingId } = bar;
-      const closure =
-        this.closures(row, start, end).next().value ??
-        this.closures(undefined, start, end).next().value;
       const overlap = (other: Span) => ({
         movingId,
         start: Math.max(other.start, start),
         end: Math.min(other.end, end),
       });
-      if (closure) return { reason: 'unavailable', id: closure.id, ...overlap(closure), closure };
+      for (const key of [row, undefined])
+        for (const closure of this.closures(key, start, end))
+          yield { reason: 'unavailable', id: closure.id, ...overlap(closure), closure };
       // Cues don't reserve duration, but must still respect closures.
       if (!this.occupied || start === end) continue;
       const blocked = (other: T) =>
@@ -105,12 +109,12 @@ export class TimelineAvailability<T extends TimelineBar = TimelineBar> {
         (typeof this.collision === 'function' && this.collision(bar, other));
       for (const other of this.occupied.overlaps(row, start, end)) {
         if (!moved.has(other.id) && blocked(other))
-          return { reason: 'collision', id: other.id, ...overlap(other) };
+          yield { reason: 'collision', id: other.id, ...overlap(other) };
       }
       if (destinations) {
         for (const other of destinations.overlaps(row, start, end)) {
           if (seen.has(other.id) && blocked(other))
-            return { reason: 'collision', id: other.id, ...overlap(other) };
+            yield { reason: 'collision', id: other.id, ...overlap(other) };
         }
         seen.add(movingId);
       }

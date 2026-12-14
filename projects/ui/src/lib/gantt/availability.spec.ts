@@ -80,6 +80,19 @@ describe('Timeline availability', () => {
     expect(index.conflict({ ...move(c, 90, 'A'), related: [] })).toMatchObject({ id: 'long' });
     expect(index.conflict({ ...move(b, 90), related: [] })).toBeUndefined();
   });
+  it('reports each closure and pair once across a whole draft, while preserving first-hit behaviour', () => {
+    const index = new TimelineAvailability([a, b, c], [service, closed], 'block');
+    const proposal = { ...move(a, 15), related: [move(c, 18, 'A')] };
+    const all = [...index.conflicts(proposal)];
+    expect(index.conflict(proposal)).toEqual(all[0]);
+    expect(all.map((hit) => [hit.movingId, hit.id])).toEqual([
+      ['a', 'wash'],
+      ['a', 'b'],
+      ['c', 'wash'],
+      ['c', 'b'],
+      ['c', 'a'],
+    ]);
+  });
   it('rejects duplicate or malformed closures', () => {
     expect(() => new TimelineAvailability([], [service, service])).toThrow(/wash/);
     for (const end of [20, 10, NaN, Infinity])

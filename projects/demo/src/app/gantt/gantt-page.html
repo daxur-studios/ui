@@ -76,10 +76,14 @@
           </button>
           <button
             class="ripple"
-            [disabled]="overview()"
-            [attr.aria-pressed]="ripple()"
+            [disabled]="overview() || reviewing()"
+            [attr.aria-pressed]="ripple() && !reviewing()"
             (click)="toggleRipple()"
-            title="Keep the gaps between linked bars when moving or trimming the end"
+            [title]="
+              reviewing()
+                ? 'Choose linked work during review'
+                : 'Keep the gaps between linked bars when moving or trimming the end'
+            "
           >
             <svg viewBox="0 0 24 16" aria-hidden="true">
               <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
@@ -208,11 +212,14 @@
           [comparison]="comparison()"
           [comparisonTemplate]="interval"
           [describeBar]="describeBar"
-          [linkMode]="ripple() ? 'ripple' : video() ? 'visual' : 'validate'"
-          (blocked)="notice.set(describe($event))"
+          [linkMode]="
+            reviewing() ? 'visual' : ripple() ? 'ripple' : video() ? 'visual' : 'validate'
+          "
+          [reviewProposal]="assessment()?.proposal ?? null"
+          (blocked)="receive($event)"
           (activate)="activate($event)"
-          (edit)="apply($event)"
-          (previewChange)="preview.set($event)"
+          (edit)="receive($event)"
+          (previewChange)="previewMove($event)"
           (windowChange)="windowChanged($event)"
         />
         <div class="strip">
@@ -238,29 +245,65 @@
           @if (!video() && !overview()) {
             <button
               class="ripple slots"
-              [attr.aria-pressed]="checkSlots()"
-              (click)="toggleSlots()"
-              title="Reject overlapping aircraft bookings and maintenance closures"
+              [attr.aria-pressed]="reviewing()"
+              (click)="toggleReview()"
+              title="Preview crew and aircraft conflicts and approve changes before applying"
             >
-              <svg viewBox="0 0 24 16" aria-hidden="true">
-                <path d="M2 2h14v12H2zM6 7l4 4L21 1" />
-              </svg>
-              Check slots
+              Review moves
             </button>
+            @if (reviewing() && count()) {
+              <button class="ripple slots" (click)="startReview(selection()![0])">
+                Move selected
+              </button>
+            }
+            @if (reviewing()) {
+              <button
+                class="ripple slots"
+                [attr.aria-pressed]="updateOnDrag()"
+                title="Simulate another planner changing the next booking you drag"
+                (click)="updateOnDrag.set(!updateOnDrag())"
+              >
+                Update on drag
+              </button>
+            } @else {
+              <button
+                class="ripple slots"
+                [attr.aria-pressed]="slotsActive()"
+                (click)="toggleSlots()"
+                title="Reject overlapping aircraft bookings and maintenance closures"
+              >
+                <svg viewBox="0 0 24 16" aria-hidden="true">
+                  <path d="M2 2h14v12H2zM6 7l4 4L21 1" />
+                </svg>
+                Check slots
+              </button>
+            }
           }
           <output
             aria-live="polite"
             [class.dragging]="!!preview()"
             [class.warning]="
-              preview() ? !!preview()?.conflict : notice().startsWith('Blocked') && !marquee()
+              preview()
+                ? !!preview()?.conflict || !!assessment()?.count
+                : notice().startsWith('Blocked') && !marquee()
             "
           >
             @if (overview()) {
               Bookings by start day · Tap a count to open
             } @else if (marquee(); as box) {
               {{ box.count }} selected · Release to confirm
+            } @else if (refreshPending()) {
+              Schedule updated · Release to compare
             } @else if (preview(); as p) {
-              {{ describe(p) }}
+              @if (assessment(); as check) {
+                {{ time()(p.after.start) }}–{{ time()(p.after.end) }} ·
+                {{ check.count ? check.headline : 'Checks passed · Release to review' }}
+                @if (check.count > 1) {
+                  · +{{ check.count - 1 }} more
+                }
+              } @else {
+                {{ describe(p) }}
+              }
             } @else if (!notice() && hidden()) {
               Choose Selected only to move the group
             } @else if (!notice() && (selecting() || count())) {
@@ -270,11 +313,31 @@
                   : 'Tap bars or drag a box from empty space'
               }}
             } @else {
-              {{ notice() || 'Snap · ' + step() + (video() ? ' frame' : ' min') }}
+              {{
+                notice() ||
+                  (reviewing()
+                    ? 'Drag or use ← → to review a move'
+                    : 'Snap · ' + step() + (video() ? ' frame' : ' min'))
+              }}
             }
           </output>
         </div>
       </div>
+      @if (draft(); as pending) {
+        <demo-move-review
+          [draft]="pending"
+          (draftChange)="draft.set($event); reviewState.set('editing')"
+          [result]="assessment()!"
+          [state]="reviewState()"
+          [change]="updateMessage()"
+          [canHold]="!!availableHold()"
+          (simulate)="simulateUpdate($event)"
+          (refresh)="reviewLatest()"
+          (reconcile)="checkReceipt()"
+          (dismiss)="finishReview(false)"
+          (accept)="submit($event)"
+        />
+      }
       <footer>
         @if (overview()) {
           Daily totals reflect the current filter.
@@ -319,9 +382,11 @@
       let-left="trimStart"
       let-right="trimEnd"
     >
+      @let clash = assessment()?.clashes?.has(item.id);
       @if (!operational() && !overview() && !preview && item.kind === 'leg') {
         <demo-leg-shell
-          [class.current]="item.id === cursor()"
+          [class.current]="item.id === cursor() || clash"
+          [style.--ui-accent]="clash ? 'var(--ui-gantt-guide)' : null"
           [bar]="item"
           [width]="width"
           [time]="time()"
@@ -330,7 +395,8 @@
         />
       } @else if (operational() && item.kind === 'leg' && !preview) {
         <demo-flight-bar
-          [class.current]="item.id === cursor()"
+          [class.current]="item.id === cursor() || clash"
+          [style.--ui-accent]="clash ? 'var(--ui-gantt-guide)' : null"
           [bar]="item"
           [width]="width"
           [lens]="lens()"
@@ -418,6 +484,9 @@
                 Hold Alt to trim the start or Shift to trim the end.
               }
             </p>
+            @if (reviewing() && s.movable) {
+              <button (click)="startReview(s.id)">Propose move</button>
+            }
             <button (click)="focusBar(s)">Zoom to selection</button>
           }
         }

@@ -154,6 +154,7 @@
             [class.movable]="b.movable"
             [class.blocker]="blocker() === b.id && !sources().has(b.id)"
             [class.source]="sources().has(b.id)"
+            #barButton
             [style.left.px]="item.x"
             [style.top.px]="item.y"
             [style.width.px]="item.width"

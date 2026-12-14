@@ -19,6 +19,7 @@ export function buildGallery() {
     for (const run of runs) {
       const folder = key + '/' + run;
       const result = JSON.parse(readFileSync(root + '/' + folder + '/result.json', 'utf8'));
+      if (pages[key].walkthrough && !existsSync(root + '/' + folder + '/continuity.json')) continue;
       if (!result.ok || !result.audioClips || !existsSync(root + '/' + folder + '/demo.mp4'))
         continue;
       const title = key === 'sigil' ? 'Cybersigil' : key.replaceAll('-', ' ');

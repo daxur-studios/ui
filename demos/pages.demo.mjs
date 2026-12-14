@@ -4,6 +4,8 @@ import { kokoroSpeech } from './kokoro-tts.mjs';
 import { pages } from './pages.mjs';
 
 const key = process.env.UI_DEMO_PAGE ?? 'sigil';
+if (pages[key]?.walkthrough)
+  throw new Error('Continuous capture required. Run node demos/record-pages.mjs ' + key);
 const { route, intro, action } = pages[key];
 const port = '4238';
 const sharedHost = process.env.UI_DEMO_BASE_URL;

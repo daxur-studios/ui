@@ -1,4 +1,15 @@
 import { AssignmentBoard } from './assignment-board';
+import { MoveReview } from './move-review';
+import {
+  assess,
+  draftFor,
+  projectDraft,
+  refreshDraft,
+  interval,
+  occupiesAircraft,
+  type Draft,
+} from './proposal';
+import { FlightStore, competingHold, type ReviewState, type Simulation } from './flight-store';
 import { CrewEditor } from './crew-editor';
 import { Dispatch, assigned, type Pair } from './dispatch';
 import { TimelineFind } from './timeline-find';
@@ -7,6 +18,8 @@ import type { TimelineLookup, TimelineHit } from '@daxur-studios/ui';
 import { TimelineFilters } from './timeline-filters';
 import {
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  DestroyRef,
   Component,
   computed,
   signal,
@@ -22,6 +35,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
   UiGantt,
+  TimelineAvailability,
+  TimelineConnections,
   groupTimeline,
   reorderTimelineRows,
   type TimelineRowMove,
@@ -62,6 +77,8 @@ const FPS = 25;
 const MORNING = 6 * HOUR;
 /** Smallest flight scheduling increment in minutes. */
 const STEP = 5;
+/** Make the two simulated network stages observable without delaying local preview checks. */
+const RESPONSE_MS = 350;
 /** Time to pixel ratios from overview to precise trimming. */
 const SCALES = [0.45, 0.9, 1.8, 3.6, 7.2];
 /** Start with enough space for a route and its times. */
@@ -82,11 +99,6 @@ function frames(value: number) {
 /** Flights keep their original day's ID even if a drag crosses midnight. */
 function sourceDay(id: string) {
   return id.includes('/') ? Number(id.split('/')[0]) : 0;
-}
-
-/** Standby represents crew availability and does not reserve an aircraft. */
-function occupiesAircraft(a: Segment, b: Segment) {
-  return a.kind !== 'standby' && b.kind !== 'standby';
 }
 
 /** Create each day's bars once while loaded so concurrent edits can be detected by identity. */
@@ -128,6 +140,7 @@ function flightPage(day: number) {
     UiGantt,
     RosterPage,
     AssignmentBoard,
+    MoveReview,
     CrewEditor,
     TimelineFilters,
     TimelineFind,
@@ -165,6 +178,7 @@ export class GanttPage {
   protected readonly zoom = signal(INITIAL);
   private readonly chart = viewChild.required<UiGantt<Segment>>(UiGantt);
   private readonly injector = inject(Injector);
+  private readonly detector = inject(ChangeDetectorRef);
   protected readonly lens = signal<Lens>('Schedule');
   protected readonly shape = signal<Style>('Bracket');
   protected readonly revised = signal(false);
@@ -232,6 +246,8 @@ export class GanttPage {
         ' moved to position ' +
         (this.view().rows.findIndex((row) => row.id === move.from) + 1),
     );
+    // A second keydown can arrive before the next animation frame. Publish the new row index now.
+    this.detector.detectChanges();
   }
   protected toggleGroup(id: string) {
     const next = new Set(this.collapsed());
@@ -474,7 +490,7 @@ export class GanttPage {
     Math.floor(Math.max(this.current()?.end ?? MORNING, this.marquee()?.end ?? -Infinity) / DAY),
   );
   private readonly draggingDay = computed(() => {
-    const id = this.preview()?.before.id;
+    const id = (this.draft()?.request ?? this.preview())?.before.id;
     return id ? sourceDay(id) : null;
   });
   /** Keep the dispatch index stable until panning crosses a day boundary. */
@@ -510,10 +526,11 @@ export class GanttPage {
     },
   });
   private readonly pages = computed(() => [...this.cache().values()]);
-  private readonly flightEdits = signal(new Map<string, Segment>());
+  private readonly store = new FlightStore();
+  private readonly snapshot = signal(this.store.snapshot);
   private readonly videoEdits = signal(new Map<string, Segment>());
   private readonly changes = computed(() =>
-    this.video() ? this.videoEdits() : this.flightEdits(),
+    this.video() ? this.videoEdits() : this.snapshot().edits,
   );
   protected readonly bars = computed(() => {
     const source = this.video() ? clips : this.pages().flatMap((page) => page.bars);
@@ -525,11 +542,26 @@ export class GanttPage {
     this.video() ? (this.ripple() ? cuts : []) : this.pages().flatMap((page) => page.links),
   );
   protected readonly checkSlots = signal(false);
+  protected readonly reviewEnabled = signal(false);
+  protected readonly reviewing = computed(() => !this.video() && this.reviewEnabled());
+  protected readonly draft = signal<Draft | null>(null);
+  protected readonly reviewState = signal<ReviewState>('editing');
+  protected readonly updateOnDrag = signal(false);
+  protected readonly updateMessage = signal('');
+  protected readonly availableHold = computed(() => {
+    const plan = this.draft() && this.assessment();
+    return plan && competingHold(plan, this.snapshot().version);
+  });
+  private readonly destroy = inject(DestroyRef);
+  private operation = 0;
+  protected readonly slotsActive = computed(() => this.reviewing() || this.checkSlots());
   protected readonly collision = computed(() =>
-    !this.video() && this.checkSlots() ? occupiesAircraft : ('allow' as const),
+    !this.video() && this.slotsActive() ? occupiesAircraft : ('allow' as const),
   );
   protected readonly closures = computed(() =>
-    this.video() || !this.checkSlots() ? [] : this.pages().flatMap((page) => page.closures),
+    this.video() || !this.slotsActive()
+      ? []
+      : [...this.pages().flatMap((page) => page.closures), ...this.snapshot().holds],
   );
   protected toggleSlots() {
     this.checkSlots.update((on) => !on);
@@ -558,12 +590,10 @@ export class GanttPage {
   protected readonly current = signal<TimelineWindow | null>(null);
   protected readonly selected = signal<Segment | null>(null);
   protected readonly preview = signal<TimelineProposal<Segment> | null>(null);
-  private readonly flightHistory = signal<Segment[][]>([]);
   private readonly videoHistory = signal<Segment[][]>([]);
-  private get history() {
-    return this.video() ? this.videoHistory : this.flightHistory;
-  }
-  protected readonly canUndo = computed(() => !!this.history().length);
+  protected readonly canUndo = computed(() =>
+    this.video() ? !!this.videoHistory().length : this.snapshot().canUndo,
+  );
   protected readonly notice = signal('');
   protected readonly sidebar = SIDEBAR;
   private readonly breakpoint = toSignal(inject(BreakpointObserver).observe('(max-width: 680px)'));
@@ -669,14 +699,14 @@ export class GanttPage {
   }
   protected saveCrew(leg: Segment, pair: Pair) {
     if (this.dispatch().check(leg, pair).length) return;
-    this.history.update((list) => [...list, [leg]]);
-    this.replace([{ ...leg, crew: pair }]);
+    this.snapshot.set(this.store.save([{ ...leg, crew: pair }]));
     this.notice.set(leg.code + ' · ' + pair.Captain + ' / ' + pair['First officer'] + ' assigned');
     this.dialog().nativeElement.close();
   }
   constructor() {
     const url = this.url;
     const video = url.mode === 'video';
+    this.reviewEnabled.set(url.query.get('review') === '1');
     this.light.set(url.query.get('theme') === 'light');
     if (!this.crewing() && !this.assignments()) {
       this.video.set(video);
@@ -711,6 +741,7 @@ export class GanttPage {
       const state = this.viewState();
       return {
         view: this.video() ? 'video' : undefined,
+        review: this.reviewing() ? 1 : undefined,
         t: Math.round(state.start),
         z: state.zoom,
         row: this.view().rows[view.firstRow]?.id,
@@ -855,26 +886,213 @@ export class GanttPage {
     this.selected.set(bar);
     this.dialog().nativeElement.showModal();
   }
-  /** Install one immutable snapshot for a drop, keyboard edit or undo. */
-  private replace(bars: Segment[]) {
-    (this.video() ? this.videoEdits : this.flightEdits).update((items) => {
+  private replaceVideo(bars: Segment[]) {
+    this.videoEdits.update((items) => {
       const next = new Map(items);
       for (const bar of bars) next.set(bar.id, bar);
       return next;
     });
   }
-  protected apply(proposal: TimelineProposal<Segment>) {
+  protected toggleReview() {
+    this.updateOnDrag.set(false);
+    this.reviewEnabled.update((on) => !on);
+    this.notice.set(
+      this.reviewing()
+        ? 'Review before applying · Slot and crew checks on'
+        : 'Quick edits · Apply on release',
+    );
+  }
+  /** A slot conflict can be repaired in the sheet. A partial or locked selection cannot. */
+  private reviewable(proposal: TimelineProposal<Segment>) {
+    const reason = proposal.conflict?.reason;
+    return !reason || reason === 'collision' || reason === 'unavailable';
+  }
+  protected readonly assessment = computed(() => {
+    if (!this.reviewing()) return null;
+    const draft = this.draft();
+    const request = draft?.request ?? this.preview();
+    if (!request || !this.reviewable(request)) return null;
+    return this.checkDraft(draft ?? draftFor(request));
+  });
+  private readonly slotIndex = computed(
+    () => new TimelineAvailability(this.bars(), this.closures(), occupiesAircraft),
+  );
+  /** A long group drag may target dates outside both the viewport and the source pages. */
+  private checkDraft(draft: Draft) {
+    const proposal = projectDraft(draft);
+    const extra = new Map<number, ReturnType<typeof flightPage>>();
+    for (const { after } of [proposal, ...proposal.related]) {
+      for (const time of [after.start, after.end]) {
+        const day = Math.floor(time / DAY);
+        if (!this.cache().has(day) && !extra.has(day)) extra.set(day, flightPage(day));
+      }
+    }
+    const pages = [...extra.values()];
+    const bars = pages.length
+      ? this.bars().concat(pages.flatMap((page) => page.bars))
+      : this.bars();
+    const closures = [...this.closures(), ...pages.flatMap((page) => page.closures)];
+    const slots = pages.length
+      ? new TimelineAvailability(bars, closures, occupiesAircraft)
+      : this.slotIndex();
+    return assess(
+      proposal,
+      bars,
+      this.links(),
+      this.dispatch(),
+      [...slots.conflicts(proposal)],
+      closures,
+    );
+  }
+  protected startReview(id: string) {
+    this.dialog().nativeElement.close();
+    const proposal = this.chart().proposeMove(id);
+    if (proposal) this.receive(proposal);
+    else this.notice.set('Blocked · Choose a visible, movable item');
+  }
+  protected receive(proposal: TimelineProposal<Segment>) {
+    if (this.draft()) return;
+    if (!this.reviewing() || !this.reviewable(proposal)) {
+      if (proposal.conflict) this.notice.set(this.describe(proposal));
+      else this.apply(proposal);
+      return;
+    }
+    const ids = new Set([proposal.before.id, ...proposal.related.map((e) => e.before.id)]);
+    const linked = new TimelineConnections(this.links()).downstream([...ids]).visited;
+    const followers =
+      proposal.action === 'start'
+        ? []
+        : this.bars().filter((b) => linked.has(b.id) && !ids.has(b.id));
+    this.draft.set(draftFor(proposal, followers, this.snapshot().version));
+    this.reviewState.set('editing');
+    this.publishRefresh();
+    this.notice.set('Draft · Current schedule unchanged');
+  }
+
+  /** Keep pointer geometry stable until release, even if the server has already advanced. */
+  protected previewMove(proposal: TimelineProposal<Segment> | null) {
+    this.preview.set(proposal);
+    if (!proposal) {
+      this.publishRefresh();
+    } else if (this.reviewing() && this.updateOnDrag() && this.reviewable(proposal)) {
+      this.updateOnDrag.set(false);
+      this.changeBooking(proposal.before);
+    }
+  }
+  protected readonly refreshPending = computed(
+    () => !!this.preview() && this.updateMessage() !== '',
+  );
+
+  private changeBooking(bar: Segment) {
+    const updated = { ...bar, start: bar.start + STEP, end: bar.end + STEP };
+    this.store.refresh(updated);
+    this.updateMessage.set(bar.code + ' moved to ' + interval(updated) + ' on ' + updated.row);
+  }
+
+  protected simulateUpdate(kind: 'booking' | 'hold') {
+    const draft = this.draft();
+    if (!draft || this.reviewState() === 'unknown' || this.reviewState() === 'stale') return;
+    if (kind === 'booking') this.changeBooking(draft.request.before);
+    else {
+      const hold = this.availableHold();
+      if (!hold) return;
+      this.store.refresh(hold);
+      this.updateMessage.set(hold.row + ' reserved · ' + interval(hold));
+    }
+    this.publishRefresh();
+  }
+  private publishRefresh() {
+    if (this.store.snapshot.version === this.snapshot().version || this.reviewState() === 'unknown')
+      return;
+    this.snapshot.set(this.store.snapshot);
+    if (this.draft()) this.reviewState.set('stale');
+    else {
+      this.notice.set('Schedule updated · ' + this.updateMessage());
+      this.updateMessage.set('');
+    }
+  }
+  protected reviewLatest() {
+    const draft = this.draft();
+    if (!draft || this.reviewState() !== 'stale') return;
+    const refreshed = refreshDraft(draft, this.bars(), this.snapshot().version);
+    if (!refreshed) return;
+    this.draft.set(refreshed);
+    this.reviewState.set('editing');
+    this.updateMessage.set('');
+  }
+
+  /** A delayed response belongs only to the submitted draft, never to a replacement review. */
+  protected async submit(simulation: Simulation) {
+    const draft = this.draft();
+    if (!draft || !['editing', 'rejected'].includes(this.reviewState())) return;
+    const id = ++this.operation;
+    const pending = () =>
+      !this.destroy.destroyed && id === this.operation && this.draft() === draft;
+    this.reviewState.set('checking');
+    await new Promise((resolve) => setTimeout(resolve, RESPONSE_MS));
+    if (!pending()) return;
+    if (simulation === 'checking') this.simulateUpdate('booking');
+    if (draft.version !== this.snapshot().version) return;
+    const check = this.checkDraft(draft);
+    if (check.count || !check.changed) {
+      this.reviewState.set('editing');
+      return;
+    }
+    this.reviewState.set('saving');
+    await new Promise((resolve) => setTimeout(resolve, RESPONSE_MS));
+    if (!pending()) return;
+    if (simulation === 'saving') this.simulateUpdate('booking');
+    const result = this.store.commit(id, draft.version, simulation !== 'reject', () =>
+      this.checkDraft(draft),
+    );
+    if (result === 'stale') this.reviewState.set('stale');
+    else if (result === 'rejected') this.reviewState.set('rejected');
+    else if (simulation === 'lost') this.reviewState.set('unknown');
+    else this.checkReceipt();
+  }
+  protected checkReceipt() {
+    if (this.store.receipt(this.operation) !== 'confirmed') return;
+    this.snapshot.set(this.store.snapshot);
+    this.finishReview(true);
+  }
+  protected finishReview(accept: boolean) {
+    const draft = this.draft();
+    if (!draft || (!accept && ['saving', 'unknown'].includes(this.reviewState()))) return;
+    if (accept) {
+      const proposal = projectDraft(draft);
+      this.notice.set(
+        'Confirmed locally · ' +
+          [proposal, ...proposal.related].map((e) => e.after.code).join(', ') +
+          ' · Undo available',
+      );
+    } else this.notice.set('Draft cancelled · No changes applied by you');
+    this.draft.set(null);
+    this.updateMessage.set('');
+    this.reviewState.set('editing');
+    const id = draft.request.before.id;
+    if (!this.view().bars.some((b) => b.id === id)) this.extra.set(id);
+    afterNextRender(() => this.chart().focusBar(id), { injector: this.injector });
+  }
+  private apply(proposal: TimelineProposal<Segment>) {
     const edits = [proposal, ...proposal.related];
-    this.history.update((list) => [...list, edits.map((edit) => edit.before)]);
-    this.replace(edits.map((edit) => edit.after));
+    const bars = edits.map((edit) => edit.after);
+    if (this.video()) {
+      this.videoHistory.update((list) => [...list, edits.map((edit) => edit.before)]);
+      this.replaceVideo(bars);
+    } else this.snapshot.set(this.store.save(bars));
     this.notice.set(this.describe(proposal));
   }
   protected undo() {
-    const last = this.history().at(-1);
-    if (last) {
-      this.replace(last);
-      this.history.update((list) => list.slice(0, -1));
-      this.notice.set('Last edit undone');
+    if (this.video()) {
+      const last = this.videoHistory().at(-1);
+      if (!last) return;
+      this.replaceVideo(last);
+      this.videoHistory.update((list) => list.slice(0, -1));
+    } else {
+      const result = this.store.undo(this.snapshot().version);
+      if (!result) return;
+      this.snapshot.set(result);
     }
+    this.notice.set('Last edit undone');
   }
 }

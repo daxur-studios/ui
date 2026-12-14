@@ -1,0 +1,190 @@
+dialog {
+  --ui-pad: clamp(12px, 3vw, 22px);
+  --ui-gap: 8px;
+  --ui-touch: 38px;
+  --ui-small: 12px;
+  --ui-emphasis: 600;
+  --ui-tint: color-mix(in srgb, var(--ui-gantt-guide) 10%, var(--ui-surface));
+  margin: auto var(--ui-pad) auto auto;
+  width: min(420px, calc(100% - 2 * var(--ui-pad)));
+  max-height: calc(100dvh - 2 * var(--ui-pad));
+  padding: 0;
+  color: var(--ui-text);
+  background: var(--ui-surface);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+  overflow: hidden;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: var(--ui-hover);
+}
+header,
+footer,
+.body {
+  padding: var(--ui-space) var(--ui-pad);
+}
+header {
+  border-bottom: var(--ui-rule);
+}
+small,
+.summary,
+.clear,
+strong,
+.to {
+  color: var(--ui-accent);
+}
+small,
+strong,
+.summary {
+  font-weight: var(--ui-emphasis);
+}
+h2 {
+  margin: var(--ui-gap) 0;
+}
+h3,
+p {
+  margin: 0;
+}
+h3 span,
+p,
+.was,
+label,
+.body {
+  color: var(--ui-muted);
+}
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.body,
+fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space);
+  font-size: 13px;
+  line-height: 1.4;
+}
+fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+summary {
+  cursor: pointer;
+}
+details .options,
+header .warning,
+header p {
+  margin-top: var(--ui-gap);
+}
+header .warning,
+header p {
+  font-size: var(--ui-small);
+}
+header .warning p {
+  color: var(--ui-text);
+}
+article,
+.options,
+.links {
+  display: grid;
+  gap: var(--ui-gap);
+}
+article {
+  background: var(--ui-surface-raised);
+  border: var(--ui-rule);
+  padding: calc(1.5 * var(--ui-gap));
+  border-radius: var(--ui-radius);
+}
+h3,
+.pair,
+b {
+  color: var(--ui-text);
+}
+h3 span {
+  margin-left: var(--ui-gap);
+  font-weight: normal;
+}
+.was,
+.to,
+.clear,
+strong {
+  font-size: var(--ui-small);
+}
+.warning,
+.blocked {
+  color: var(--ui-gantt-guide);
+}
+.warning {
+  padding: var(--ui-gap);
+  background: var(--ui-tint);
+  border-left: 2px solid currentColor;
+}
+button,
+select,
+input {
+  box-sizing: border-box;
+  max-width: 100%;
+  color: var(--ui-text);
+  font: inherit;
+  background: var(--ui-surface);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+  padding: var(--ui-gap);
+  min-height: var(--ui-touch);
+  min-width: 0;
+  cursor: pointer;
+}
+button:hover:enabled,
+select:hover,
+input:hover {
+  border-color: var(--ui-accent);
+}
+button[aria-pressed='true'] {
+  color: var(--ui-accent);
+  border-color: currentColor;
+}
+button:disabled {
+  opacity: var(--ui-opacity-disabled, 0.5);
+  cursor: default;
+}
+footer,
+label,
+.options button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap);
+}
+strong {
+  white-space: nowrap;
+}
+.options button {
+  text-align: left;
+}
+label select {
+  flex: 0 1 auto;
+}
+footer {
+  border-top: var(--ui-rule);
+}
+footer button {
+  padding-inline: var(--ui-space);
+}
+.apply {
+  background: var(--ui-accent);
+  color: var(--ui-surface);
+  font-weight: var(--ui-emphasis);
+}
+@media (max-width: 680px) {
+  dialog {
+    margin: auto auto var(--ui-pad);
+    max-height: 82dvh;
+    --ui-space: 12px;
+  }
+}

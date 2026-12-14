@@ -76,6 +76,8 @@ export interface Booking extends TimelineBar {
   role: Seat;
 }
 export interface Problem {
+  /** Distinguish clashes with different occurrences of the same flight number. */
+  otherId?: string;
   kind: 'pair' | 'badge' | 'busy' | 'shift';
   text: string;
   role?: Seat;
@@ -86,7 +88,8 @@ export class Dispatch {
   readonly bookings: Booking[] = [];
   private readonly duties = new Map<string, Segment[]>();
   readonly issues = new Map<string, Problem[]>();
-  constructor(bars: readonly Segment[]) {
+  /** Drafts need all reservations, but only the affected flights need issue reports. */
+  constructor(bars: readonly Segment[], inspect?: ReadonlyMap<string, Segment>) {
     for (const leg of bars) {
       if (leg.kind !== 'leg') continue;
       for (const role of seats) {
@@ -106,7 +109,7 @@ export class Dispatch {
       }
     }
     for (const list of this.duties.values()) list.sort((a, b) => a.start - b.start);
-    for (const leg of bars)
+    for (const leg of inspect?.values() ?? bars)
       if (leg.kind === 'leg') this.issues.set(leg.id, this.check(leg, assigned(leg)));
   }
 
@@ -132,15 +135,16 @@ export class Dispatch {
           role,
           text: 'Outside ' + clock(start) + '–' + clock(end) + ' shift',
         });
-      const clash = this.duties
-        .get(person.id)
-        ?.find((b) => b.id !== leg.id && b.start < leg.end && b.end > leg.start);
-      if (clash)
+      for (const clash of this.duties.get(person.id) ?? []) {
+        if (clash.start >= leg.end) break;
+        if (clash.id === leg.id || clash.end <= leg.start) continue;
         problems.push({
           kind: 'busy',
+          otherId: clash.id,
           role,
           text: 'Busy · ' + clash.code + ' ' + clock(clash.start) + '–' + clock(clash.end),
         });
+      }
     }
     return problems;
   }
