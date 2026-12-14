@@ -1,0 +1,55 @@
+:host {
+  --ui-inset: 10px;
+  --ui-rail-height: 8px;
+  --ui-mark: 2px;
+  --ui-caption: 12px;
+  display: grid;
+  gap: calc(var(--ui-inset) / 2);
+  margin-block: var(--ui-inset);
+  padding: var(--ui-inset);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+  background: var(--ui-surface-raised);
+  color: var(--ui-muted);
+  font-size: var(--ui-caption);
+  font-variant-numeric: tabular-nums;
+}
+header,
+.ends {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ui-inset);
+  flex-wrap: wrap;
+}
+.ends span:last-child {
+  text-align: right;
+}
+b {
+  color: var(--ui-text);
+}
+strong {
+  color: var(--ui-gantt-guide);
+}
+small {
+  font-size: inherit;
+}
+.rail {
+  height: var(--ui-rail-height);
+  position: relative;
+  background: var(--ui-hover);
+  border-inline: var(--ui-mark) solid var(--ui-muted);
+}
+i {
+  position: absolute;
+  height: 100%;
+  background: repeating-linear-gradient(
+    120deg,
+    var(--ui-muted) 0 var(--ui-mark),
+    transparent var(--ui-mark) calc(2 * var(--ui-mark))
+  );
+}
+.ferry {
+  box-sizing: border-box;
+  border: var(--ui-mark) dashed var(--ui-accent);
+  background: color-mix(in srgb, var(--ui-accent) 16%, transparent);
+}

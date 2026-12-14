@@ -93,6 +93,13 @@ export class RosterPage {
   protected readonly pages = new TimelinePages(this.provider.source, SPARE_TILES);
   protected readonly bars = this.pages.bars;
   protected readonly match = signal<string | null>(null);
+  protected readonly ready = computed(() => {
+    const id = this.match();
+    return !!id && this.bars().some((activity) => activity.id === id);
+  });
+  protected focusResult(hit: TimelineHit) {
+    afterNextRender(() => this.chart().focusBar(hit.id), { injector: this.injector });
+  }
   protected jump(hit: TimelineHit) {
     this.match.set(hit.id);
     this.focus.set(hit.row);

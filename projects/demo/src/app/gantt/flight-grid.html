@@ -1,0 +1,108 @@
+<div class="summary">
+  <strong aria-live="polite"
+    >{{ sorted().length }} {{ sorted().length === 1 ? 'booking' : 'bookings' }}</strong
+  >
+  <span>{{ range() }} · UTC</span>
+  @if (first() || last() < sorted().length) {
+    <div class="pager">
+      <button aria-label="Previous page" [disabled]="!first()" (click)="turn(-1)">‹</button>
+      {{ first() + 1 }}–{{ last() }}
+      <button aria-label="Next page" [disabled]="last() === sorted().length" (click)="turn(1)">
+        ›
+      </button>
+    </div>
+  }
+</div>
+<div #viewport class="viewport" role="region" aria-label="Scroll bookings" tabindex="0">
+  @if (sorted().length) {
+    <table aria-label="Fleet bookings in UTC">
+      <thead>
+        <tr>
+          @for (key of columns; track key) {
+            @let active = order().column === key;
+            <th
+              scope="col"
+              [attr.aria-sort]="active ? (order().descending ? 'descending' : 'ascending') : null"
+            >
+              <button (click)="sort(key)">
+                {{ labels[key] }}
+                <span aria-hidden="true">{{
+                  active ? (order().descending ? '↓' : '↑') : '↕'
+                }}</span>
+              </button>
+            </th>
+          }
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (r of visible(); track r.bar.id) {
+          @let id = r.bar.id;
+          <tr
+            [attr.data-occurrence]="id"
+            [class.picked]="selected().has(id)"
+            [class.current]="current() === id"
+          >
+            <th scope="row">
+              <div class="identity">
+                <label title="Toggle selection · Shift selects a range">
+                  <input
+                    type="checkbox"
+                    [attr.aria-label]="'Select ' + r.code + ' ' + date(r.start)"
+                    [checked]="selected().has(id)"
+                    (click)="toggle(id, $event)"
+                  />
+                </label>
+                <button
+                  #entry
+                  [attr.data-booking]="id"
+                  [attr.aria-label]="'Inspect ' + r.code + ' ' + date(r.start)"
+                  (click)="inspect.emit(r.bar)"
+                >
+                  {{ r.code }}<small>{{ r.bar.label }}</small>
+                </button>
+              </div>
+            </th>
+            <td>
+              {{ time(r.start) }}<small>{{ date(r.start) }}</small>
+            </td>
+            <td>
+              {{ time(r.end) }}<small>{{ date(r.end) }}</small>
+            </td>
+            <td>{{ r.row }}</td>
+            <td>{{ r.captain }}</td>
+            <td>{{ r.officer }}</td>
+            <td [attr.data-tone]="r.tone">
+              {{ r.state }}
+              @if (r.type !== r.state) {
+                <small>{{ r.type }}</small>
+              }
+            </td>
+            <td>
+              @if (r.bar.movable) {
+                <button
+                  class="action"
+                  (click)="move.emit(id)"
+                  [attr.aria-label]="'Review move for ' + r.code"
+                >
+                  {{ selected().has(id) && selected().size > 1 ? 'Move group' : 'Move' }}
+                </button>
+              } @else {
+                <span class="lock">Locked</span>
+              }
+              <button
+                class="action"
+                (click)="locate.emit(r.bar)"
+                [attr.aria-label]="'Locate ' + r.code + ' on timeline'"
+              >
+                Locate
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else {
+    <p>No bookings in this range. Change the date, zoom out or clear filters.</p>
+  }
+</div>

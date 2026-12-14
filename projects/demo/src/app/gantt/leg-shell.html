@@ -3,6 +3,9 @@
 @if (w >= 52) {
   <span>
     <b>{{ w >= (b.positioning ? 128 : 105) ? b.label : b.code }}</b>
+    @if (attention()) {
+      <strong style="color: var(--ui-gantt-guide)">! {{ w >= 128 ? attention() : '' }}</strong>
+    }
     @if (!b.movable && w >= 145) {
       <svg viewBox="0 0 16 16" aria-label="Locked">
         <path d="M5 7V5a3 3 0 0 1 6 0v2M3 7h10v7H3z" />

@@ -75,6 +75,7 @@ test('virtual roster restores the last crew member from a URL, resets and wraps 
 }) => {
   await page.goto('/gantt');
   await action(page, 'Crewing').click();
+  await action(page, 'Sample roster').click();
   const q = page.getByLabel('Find crew');
   await q.fill('C5000');
   await q.press('Enter');

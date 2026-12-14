@@ -1,3 +1,4 @@
+import type { Gap, Rotations } from './rotations';
 import type {
   TimelineEdit,
   TimelineLink,
@@ -10,8 +11,13 @@ import { assigned, Dispatch, seats, team, type Pair, type Problem } from './disp
 import { DAY, clock, dateLabel } from './time';
 
 /** Standby represents crew availability and does not reserve an aircraft. */
+export function reservesAircraft(bar: Segment) {
+  return bar.kind !== 'standby';
+}
+
+/** Use the same rule for slot checks and capacity totals. */
 export function occupiesAircraft(a: Segment, b: Segment) {
-  return a.kind !== 'standby' && b.kind !== 'standby';
+  return reservesAircraft(a) && reservesAircraft(b);
 }
 
 /** Freeze the requested group separately from later choices about linked work and crew. */
@@ -23,6 +29,51 @@ export interface Draft {
   rows: ReadonlyMap<string, string>;
   crews: ReadonlyMap<string, Pair>;
   adjustment: number;
+  /** The receiving flight is only a reference when filling a published gap. */
+  anchorOnly?: boolean;
+  ferries: readonly Ferry[];
+}
+
+/** Preserve both neighbours and the actual slot the planner reviewed across later edits. */
+export interface Ferry {
+  previous: string;
+  next: string;
+  leg: Segment;
+}
+
+/** Make an explicit, unstaffed draft addition. Neither seat is silently taken from another flight. */
+export function addFerry(draft: Draft, gap: Gap): Draft {
+  if (
+    !gap.slot ||
+    !gap.previous.route ||
+    !gap.next.route ||
+    draft.ferries.some((f) => f.next === gap.next.id)
+  )
+    return draft;
+  let sequence = 1;
+  const prefix = 'PF ' + (draft.version + 1) + '-';
+  while (draft.ferries.some((f) => f.leg.code === prefix + sequence)) sequence++;
+  const code = prefix + sequence;
+  const day = Math.floor(gap.slot.start / DAY);
+  const leg: Segment = {
+    id: day ? day + '/' + code : code,
+    code,
+    row: gap.next.row,
+    start: gap.slot.start,
+    end: gap.slot.end,
+    label: gap.route,
+    route: { from: gap.previous.route.to, to: gap.next.route.from },
+    crew: { Captain: '', 'First officer': '' },
+    kind: 'leg',
+    positioning: true,
+    inserted: true,
+    movable: true,
+    resizable: false,
+  };
+  return {
+    ...draft,
+    ferries: [...draft.ferries, { previous: gap.previous.id, next: gap.next.id, leg }],
+  };
 }
 
 export function draftFor(
@@ -38,6 +89,7 @@ export function draftFor(
     rows: new Map(),
     crews: new Map(),
     adjustment: 0,
+    ferries: [],
   };
 }
 
@@ -52,6 +104,10 @@ export function refreshDraft(
   const edits = [request, ...request.related];
   if (edits.some((e) => !latest.has(e.before.id)) || followers.some((b) => !latest.has(b.id)))
     return null;
+  if (draft.anchorOnly) {
+    const anchor = latest.get(request.before.id)!;
+    return { ...draft, version, request: { ...request, before: anchor, after: anchor } };
+  }
   const edge = request.action === 'end' ? 'end' : 'start';
   const delta = request.after[edge] - latest.get(request.before.id)![edge];
   const update = (edit: TimelineEdit<Segment>): TimelineEdit<Segment> => {
@@ -130,17 +186,25 @@ function issueKey(issue: Problem, pair: Pair) {
 /** Rank entire pairs against every tentative booking. Prefer retaining a current crew member. */
 export function alternatives(dispatch: Dispatch, leg: Segment) {
   const current = assigned(leg);
-  const choices: { pair: Pair; changed: number }[] = [];
+  const choices: { pair: Pair; changed: number; travel: number }[] = [];
   for (const captain of team) {
     if (captain.role !== 'Captain') continue;
     for (const officer of team) {
       if (officer.role !== 'First officer') continue;
       const pair = { Captain: captain.id, 'First officer': officer.id };
       const changed = seats.filter((role) => current[role] !== pair[role]).length;
-      if (changed && !dispatch.check(leg, pair).length) choices.push({ pair, changed });
+      if (changed && !dispatch.check(leg, pair).length)
+        choices.push({
+          pair,
+          changed,
+          travel: seats.reduce(
+            (sum, role) => sum + (dispatch.journey(leg, pair[role])?.minutes ?? 0),
+            0,
+          ),
+        });
     }
   }
-  return choices.sort((a, b) => a.changed - b.changed);
+  return choices.sort((a, b) => a.changed - b.changed || a.travel - b.travel);
 }
 
 /** Check the whole replacement snapshot. Unrelated published issues never block this operation. */
@@ -151,15 +215,53 @@ export function assess(
   original: Dispatch,
   slots: readonly TimelineAvailabilityConflict[] = [],
   closures: readonly TimelineClosure[] = [],
+  rotations?: Rotations,
+  draft?: Pick<Draft, 'ferries' | 'anchorOnly'>,
 ) {
-  const edits = [proposal, ...proposal.related];
+  const edits = draft?.anchorOnly ? [] : [proposal, ...proposal.related];
   const saved = new Map(bars.map((bar) => [bar.id, bar]));
   const replacements = new Map(edits.map((edit) => [edit.after.id, edit.after]));
   const lookup = (id: string) => replacements.get(id) ?? saved.get(id);
   const schedule = bars.map((bar) => replacements.get(bar.id) ?? bar);
-  const dispatch = new Dispatch(schedule, replacements);
   const clashes = new Set<string>();
   const blockers: string[] = [];
+  const scope = new Set([proposal.before.id, ...replacements.keys()]);
+  const requested = draft?.ferries ?? [];
+  const gaps = requested.length ? (rotations?.compare(schedule, scope) ?? []) : [];
+  const additions: Segment[] = [];
+  for (const { previous, next, leg } of requested) {
+    const gap = gaps.find((i) => i.gap.next.id === next)?.gap;
+    if (
+      !gap?.slot ||
+      gap.previous.id !== previous ||
+      leg.row !== gap.next.row ||
+      gap.slot.start !== leg.start ||
+      gap.slot.end !== leg.end ||
+      leg.route?.from !== gap.previous.route?.to ||
+      leg.route?.to !== gap.next.route?.from ||
+      saved.has(leg.id) ||
+      replacements.has(leg.id) ||
+      additions.some((a) => a.row === leg.row && a.start < leg.end && leg.start < a.end)
+    ) {
+      blockers.push(
+        leg.code + ' · Connection or slot changed. Remove this ferry and review the latest gap.',
+      );
+      continue;
+    }
+    additions.push(leg);
+    replacements.set(leg.id, leg);
+    schedule.push(leg);
+  }
+  const dispatch = new Dispatch(schedule, replacements, original.locations);
+  for (const leg of additions) {
+    const pair = assigned(leg);
+    if (!pair.Captain || !pair['First officer']) blockers.push(leg.code + ' · Choose a crew pair');
+    else
+      for (const issue of dispatch.issues.get(leg.id) ?? []) {
+        if (issue.otherId) clashes.add(issue.otherId);
+        blockers.push(leg.code + ' · ' + (issue.role ? pair[issue.role] + ' · ' : '') + issue.text);
+      }
+  }
   const issues = edits.map(({ before, after, action }) => {
     if (saved.get(before.id) !== before)
       blockers.push(before.code + ' · Schedule changed. Review the latest booking.');
@@ -168,6 +270,10 @@ export function assess(
     if (after.end <= after.start || after.end - after.start > DAY)
       blockers.push(before.code + ' · Choose a duration between 1 minute and 24 hours');
     if (after.kind !== 'leg') return [];
+    for (const role of seats) {
+      const lost = original.release(before, role, dispatch, replacements);
+      if (lost) blockers.push(before.code + ' · ' + lost.text);
+    }
     const prior = new Set(
       original.issues.get(before.id)?.map((i) => issueKey(i, assigned(before))),
     );
@@ -202,6 +308,12 @@ export function assess(
         clock(slot.end),
     );
   }
+  const impacts = rotations?.compare(schedule, scope) ?? [];
+  const breaks = impacts.filter((i) => i.state !== 'Existing');
+  for (const { gap } of breaks) {
+    clashes.add(gap.previous.id);
+    clashes.add(gap.next.id);
+  }
   const messages = edits
     .flatMap(({ after }, i) =>
       issues[i].map((issue) => ({
@@ -211,23 +323,33 @@ export function assess(
     )
     .sort((a, b) => Number(a.existing) - Number(b.existing));
   const first = messages[0];
-  const count = blockers.length + messages.length;
-  const headline = first ? (first.existing ? 'Existing · ' : 'New · ') + first.text : blockers[0];
-  const changed = edits.some(
-    ({ before, after }) =>
-      before.start !== after.start ||
-      before.end !== after.end ||
-      before.row !== after.row ||
-      (after.kind === 'leg' &&
-        seats.some((role) => assigned(before)[role] !== assigned(after)[role])),
-  );
+  const count = blockers.length + messages.length + breaks.length;
+  const missing = breaks[0]?.gap;
+  const headline = missing
+    ? missing.next.row + ' · Missing flight ' + missing.route
+    : first
+      ? (first.existing ? 'Existing · ' : 'New · ') + first.text
+      : blockers[0];
+  const changed =
+    !!additions.length ||
+    edits.some(
+      ({ before, after }) =>
+        before.start !== after.start ||
+        before.end !== after.end ||
+        before.row !== after.row ||
+        (after.kind === 'leg' &&
+          seats.some((role) => assigned(before)[role] !== assigned(after)[role])),
+    );
   const conflict =
     slots[0] ?? (count ? { reason: 'rejected' as const, id: proposal.before.id } : undefined);
   return {
     edits,
+    additions,
     dispatch,
     issues,
     blockers,
+    rotations,
+    impacts,
     count,
     headline,
     changed,

@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
+import type { Handoff } from './handoffs';
 import type { Pair } from './dispatch';
 import { TASKS, status, type Lens, type Operations } from './operations';
 
@@ -10,6 +11,7 @@ import { TASKS, status, type Lens, type Operations } from './operations';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FlightDetails {
+  readonly handoffs = input<Handoff[]>();
   readonly pair = input.required<Pair>();
   readonly info = input.required<Operations>();
   readonly time = input.required<(n: number) => string>();

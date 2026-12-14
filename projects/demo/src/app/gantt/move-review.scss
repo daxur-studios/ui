@@ -19,6 +19,65 @@ dialog[open] {
   display: flex;
   flex-direction: column;
 }
+dialog.comparing {
+  --ui-comparison-width: 1020px;
+  width: min(var(--ui-comparison-width), calc(100% - 2 * var(--ui-pad)));
+}
+.editor {
+  display: grid;
+  gap: var(--ui-space);
+  min-width: 0;
+  align-content: start;
+}
+.suggestions {
+  display: grid;
+  gap: var(--ui-space);
+  min-width: 0;
+  align-content: start;
+}
+.suggestions:focus-visible,
+demo-schedule-compare:focus-visible {
+  outline: var(--ui-rule);
+  outline-offset: calc(var(--ui-gap) / 2);
+}
+.suggestions details p {
+  margin-top: var(--ui-gap);
+}
+.choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ui-gap);
+  text-align: left;
+  background: var(--ui-surface-raised);
+  padding: var(--ui-space);
+}
+.choice span {
+  grid-column: 1 / -1;
+  color: var(--ui-muted);
+  font-size: var(--ui-small);
+}
+.choice span:last-child,
+.find {
+  color: var(--ui-accent);
+}
+.choice:focus-visible,
+.find {
+  border-color: var(--ui-accent);
+}
+@media (min-width: 880px) {
+  .comparing .body {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+    overflow: hidden;
+    min-height: 0;
+  }
+  .comparing .editor,
+  .suggestions,
+  demo-schedule-compare {
+    overflow-y: auto;
+    min-height: 0;
+    padding-inline: var(--ui-gap);
+  }
+}
 dialog::backdrop {
   background: var(--ui-hover);
 }
@@ -96,6 +155,8 @@ article,
   gap: var(--ui-gap);
 }
 article {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   background: var(--ui-surface-raised);
   border: var(--ui-rule);
   padding: calc(1.5 * var(--ui-gap));

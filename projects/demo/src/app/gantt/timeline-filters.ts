@@ -11,6 +11,8 @@ import type { ViewState } from './saved-views';
 })
 export class TimelineFilters {
   readonly video = input.required<boolean>();
+  readonly grid = input(false);
+  readonly pinned = input(false);
   readonly compact = input<boolean>();
   readonly onlySelected = input.required<boolean>();
   readonly overview = input.required<boolean>();

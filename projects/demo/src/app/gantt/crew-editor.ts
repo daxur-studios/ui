@@ -7,9 +7,9 @@ import {
   output,
   signal,
 } from '@angular/core';
-import { assigned, Dispatch, seats, team, type Pair, type Seat } from './dispatch';
+import { assigned, Dispatch, dutyWindow, seats, team, type Pair, type Seat } from './dispatch';
 import type { Segment } from './data';
-import { DAY, HOUR, dateLabel, clock } from './time';
+import { HOUR, dateLabel, clock } from './time';
 
 /** Enough context on each side to see adjacent legs without losing the target interval. */
 const CONTEXT = HOUR;
@@ -53,24 +53,31 @@ export class CrewEditor {
       role = this.role(),
       draft = this.pair();
     const { span, from, to } = this.frame();
-    const day = Math.floor(leg.start / DAY) * DAY;
     const q = this.query().trim().toLowerCase();
     const dispatch = this.dispatch();
     return team
       .filter((p) => p.role === role && p.label.toLowerCase().includes(q))
       .map((p) => {
         const pair = { ...draft, [role]: p.id };
-        const reason = dispatch
-          .check(leg, pair)
-          .find((problem) => !problem.role || problem.role === role)?.text;
-        const [start, end] = p.shift;
+        const reason = dispatch.reason(leg, pair, role);
+        const duty = dutyWindow(p, leg.start);
         const blocks = dispatch.bookings
           .filter((b) => b.row === p.id && b.leg.id !== leg.id && b.start < to && b.end > from)
           .map((b) => span(b.start, b.end));
-        return { p, pair, reason, blocks, shift: span(day + start, day + end) };
+        return {
+          p,
+          pair,
+          reason,
+          journey: dispatch.journey(leg, p.id),
+          blocks,
+          shift: duty ? span(duty.start, duty.end) : span(from, from),
+        };
       })
       .sort(
-        (a, b) => Number(!!a.reason) - Number(!!b.reason) || a.p.label.localeCompare(b.p.label),
+        (a, b) =>
+          Number(!!a.reason) - Number(!!b.reason) ||
+          (a.journey?.minutes ?? 0) - (b.journey?.minutes ?? 0) ||
+          a.p.label.localeCompare(b.p.label),
       );
   });
   protected choose(role: Seat) {

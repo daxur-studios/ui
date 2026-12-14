@@ -45,6 +45,22 @@ describe('Dispatch roster', () => {
       expect(board.issues.get(id)).toMatchObject([{ role: 'First officer', kind: 'busy' }]);
     expect(board.check({ ...edited, end: second.start }, crew)).toEqual([]);
   });
+  it('shares late standby days off across the weekly boundary and checks overnight bookings', () => {
+    const board = new Dispatch([edited]);
+    const late = { ...crew, 'First officer': 'Ray Lin' };
+    const onDay = (day: number) => ({ ...flight, start: day * DAY + 720, end: day * DAY + 810 });
+    expect(board.check(onDay(-1), late)).toMatchObject([
+      { role: 'First officer', text: 'Off duty' },
+    ]);
+    expect(board.check(onDay(5), late)).toMatchObject([
+      { role: 'First officer', text: 'Off duty' },
+    ]);
+    expect(board.check(onDay(7), late)).toEqual([]);
+    const overnight = { ...edited, start: -30, end: 30 };
+    const dispatch = new Dispatch([overnight]);
+    expect(dispatch.work('Robin Shaw', 0, DAY)).toEqual([overnight]);
+    expect(dispatch.work('Robin Shaw', 30, DAY)).toEqual([]);
+  });
   it('searches changes, skips old assignments and non-flight bars, and leaves subsequent days alone', () => {
     const edits = new Map([[edited.id, edited]]);
     const find = (text: string) =>

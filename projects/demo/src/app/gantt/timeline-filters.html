@@ -1,4 +1,4 @@
-<div class="filters">
+<div class="filters" [class.grid]="grid()">
   <label class="search">
     <svg viewBox="0 0 20 20" aria-hidden="true">
       <circle cx="8" cy="8" r="6" />
@@ -30,15 +30,21 @@
       <button aria-label="Next match" (click)="find.emit(1)">Find ›</button>
     </div>
   }
-  <select aria-label="Row order" [value]="order()" (change)="sort.emit($any($event.target).value)">
-    <option value="default">Original order</option>
-    <option value="manual">Manual order</option>
-    <option value="grouped">{{ video() ? 'Group tracks' : 'Group by type' }}</option>
-    <option value="selected">Selected first</option>
-    <option value="reverse">Name Z–A</option>
-    <option value="detail">{{ video() ? 'By role' : 'By aircraft type' }}</option>
-  </select>
-  @if (!video()) {
+  @if (!grid()) {
+    <select
+      aria-label="Row order"
+      [value]="order()"
+      (change)="sort.emit($any($event.target).value)"
+    >
+      <option value="default">Original order</option>
+      <option value="manual">Manual order</option>
+      <option value="grouped">{{ video() ? 'Group tracks' : 'Group by type' }}</option>
+      <option value="selected">Selected first</option>
+      <option value="reverse">Name Z–A</option>
+      <option value="detail">{{ video() ? 'By role' : 'By aircraft type' }}</option>
+    </select>
+  }
+  @if (!video() && !pinned()) {
     <input
       class="jump"
       aria-label="Go to date"

@@ -1,0 +1,37 @@
+@let g = gap();
+@let a = g.previous;
+@let b = g.next;
+<header>
+  <b>{{ b.row }} · {{ g.route }}</b
+  ><strong>{{ state() ?? 'Aircraft' }} gap</strong>
+</header>
+<div class="ends">
+  <span>{{ a.code }} · {{ a.route?.to ?? '?' }}<br />{{ date(a.end) }} · {{ clock(a.end) }}</span>
+  <span
+    >{{ b.code }} · {{ b.route?.from ?? '?' }}<br />{{ date(b.start) }} · {{ clock(b.start) }}</span
+  >
+</div>
+@if (b.start > a.end) {
+  <div class="rail" aria-hidden="true">
+    @for (bar of spans(); track $index) {
+      <i [class.ferry]="bar.ferry" [style.left.%]="bar.left" [style.width.%]="bar.width"></i>
+    }
+  </div>
+}
+@if (g.slot; as slot) {
+  <b>Suggested ferry · {{ g.minutes }} min · Unbooked</b>
+  <span>{{ interval(slot) }} UTC</span>
+} @else if (!g.minutes) {
+  <b>No estimate · Check the route</b>
+} @else {
+  <b
+    >No ferry fits ·
+    {{ b.start > a.end ? b.start - a.end + ' min between flights' : 'No gap between flights' }}</b
+  >
+  <span>{{ g.minutes }} min needed · {{ g.longest }} min usable</span>
+}
+<small
+  >Mock estimate · {{ turn }} min at each end{{
+    g.unavailable.length ? ' · Stripes show unavailable time' : ''
+  }}</small
+>

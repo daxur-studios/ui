@@ -1,3 +1,4 @@
+import { flightStories } from './flight-stories.mjs';
 import { gamePages } from './game-pages.mjs';
 /** A live interaction and an observable result for every public route. */
 const spike = (name, intro, action) => ({ route: '/spikes/' + name + '-spike', intro, action });
@@ -47,7 +48,175 @@ const nextSeed = (id, text, narration) => async (page, demo) => {
   });
 };
 export const pages = {
+  ...flightStories,
   ...gamePages,
+  'gantt-calendar': {
+    route: '/gantt?q=G-AX02',
+    intro: 'Can we fit a fifteen minute inspection between eight and ten?',
+    async walkthrough(page) {
+      const control = (name) => page.getByRole('button', { name, exact: true });
+      const morning = control('08:00 – 10:00');
+      const report = page.getByRole('dialog', { name: 'Aircraft capacity' });
+      const total = report.locator('.stats > div').filter({ hasText: '20 min' });
+      const longest = report.locator('.stats > div').filter({ hasText: '10 min' });
+      const wash = report.locator('.block').filter({ hasText: 'Wash · 08:20–09:05' });
+      const gaps = report.locator('.chips');
+      await page.locator('button[data-id="DX 304"]').filter({ hasText: '09:15' }).waitFor();
+      return [
+        {
+          id: 'calendar',
+          target: control('Calendar'),
+          label: 'Choose the time window',
+          narration: 'Open the calendar for this aircraft.',
+          click: true,
+          ready: () => morning.waitFor(),
+        },
+        {
+          id: 'morning',
+          target: morning,
+          label: '08:00 to 10:00 UTC',
+          narration: 'Choose eight to ten this morning.',
+          click: true,
+          ready: () =>
+            page
+              .getByRole('dialog')
+              .getByRole('status')
+              .filter({ hasText: '08:00 – 10:00' })
+              .waitFor(),
+        },
+        {
+          id: 'pin',
+          target: control('Show in planner'),
+          label: 'Keep these two hours',
+          narration: 'Show those two hours without moving a flight.',
+          click: true,
+          ready: () => page.locator('.pinned').filter({ hasText: '08:00 – 10:00' }).waitFor(),
+        },
+        {
+          id: 'capacity',
+          target: control('Capacity'),
+          label: 'Check capacity',
+          narration: 'Check the capacity report.',
+          click: true,
+          ready: async () => {
+            await total.waitFor();
+            await longest.waitFor();
+            await wash.waitFor();
+            await gaps.getByText(/08:10–08:20/).waitFor();
+            await gaps.getByText(/09:05–09:15/).waitFor();
+          },
+        },
+        {
+          id: 'total',
+          target: total,
+          label: '20 minutes in total',
+          narration: 'Twenty minutes are unbooked. That sounds like enough.',
+        },
+        {
+          id: 'wash',
+          target: wash,
+          label: 'Wash · 08:20 to 09:05',
+          narration: 'But a wash splits that time in two.',
+        },
+        {
+          id: 'before',
+          target: gaps.getByText(/08:10–08:20/),
+          label: '10 minutes before',
+          narration: 'Ten minutes before the wash.',
+        },
+        {
+          id: 'after',
+          target: gaps.getByText(/09:05–09:15/),
+          label: '10 minutes after',
+          narration: 'And ten minutes after.',
+        },
+        {
+          id: 'decision',
+          target: longest,
+          label: '15 minutes won’t fit',
+          narration: 'Neither gap is long enough for the inspection.',
+        },
+      ];
+    },
+  },
+  'gantt-grid': {
+    route: '/gantt?q=G-AX02',
+    intro: 'Does the same first officer cover all three flights on this aircraft?',
+    async walkthrough(page) {
+      const control = (name) => page.getByRole('button', { name, exact: true });
+      const select = control('Select');
+      const flight = page.locator('button[data-id="DX 304"]');
+      const row = (code) => page.locator('tr[data-occurrence="DX ' + code + '"]');
+      const checked = row('304').locator('input:checked');
+      const inbound = row('220').getByText('Noor Hill');
+      const outbound = row('304').getByText('Gus Bell');
+      const back = row('305').getByText('Gus Bell');
+      await flight.filter({ hasText: '09:15' }).waitFor();
+      return [
+        {
+          id: 'select',
+          target: select,
+          label: 'Select flights',
+          narration: 'Let’s mark the middle flight for reference.',
+          click: true,
+          ready: () => select.and(page.locator('[aria-pressed="true"]')).waitFor(),
+        },
+        {
+          id: 'paris',
+          target: flight,
+          label: 'London to Paris',
+          narration: 'That’s the nine fifteen to Paris.',
+          click: true,
+          ready: () => flight.and(page.locator('[aria-pressed="true"]')).waitFor(),
+        },
+        {
+          id: 'grid',
+          target: control('Grid'),
+          label: 'Compare crew assignments',
+          narration: 'Open the grid to see who’s assigned.',
+          click: true,
+          ready: async () => {
+            await checked.waitFor();
+            await inbound.waitFor();
+            await outbound.waitFor();
+            await back.waitFor();
+          },
+        },
+        {
+          id: 'first',
+          target: inbound,
+          label: 'First flight · Noor Hill',
+          narration: 'Noor Hill is first officer on the flight into London.',
+        },
+        {
+          id: 'second',
+          target: outbound,
+          label: 'Paris flight · Gus Bell',
+          narration: 'On our selected flight, Gus Bell takes over.',
+        },
+        {
+          id: 'third',
+          target: back,
+          label: 'Return · Gus Bell',
+          narration: 'Gus also covers the return from Paris.',
+        },
+        {
+          id: 'locate',
+          target: control('Locate DX 304 on timeline'),
+          label: 'Find the handover',
+          narration: 'Use Locate to see where the crew changes.',
+          click: true,
+          ready: () => flight.locator('.current').waitFor(),
+        },
+        {
+          id: 'handover',
+          target: flight,
+          label: 'Crew change · 09:15 flight',
+          narration: 'The crew changes here, before the nine fifteen departure.',
+        },
+      ];
+    },
+  },
   'gantt-recovery': {
     route: '/gantt?review=1',
     intro: 'What happens if two planners move the same flight?',
@@ -326,8 +495,13 @@ export const pages = {
       });
       await demo.click(button('Crewing'), {
         id: 'crew',
+        narration: 'Crewing opens the team linked to these flights.',
+        ready: visible('demo-assignment-board'),
+      });
+      await demo.click(button('Sample roster'), {
+        id: 'sample-roster',
         narration:
-          'Crewing puts one person on each row. Follow Maya from her taxi to her last flight. The thin line underneath spans the entire duty.',
+          'The larger roster puts one person on each row. Follow Maya from her taxi to her last flight. The thin line underneath spans the entire duty.',
         ready: visible('[data-id="C0001/0/DX 104"]'),
       });
       await demo.click(page.locator('[data-id="C0004/0/standby"]'), {

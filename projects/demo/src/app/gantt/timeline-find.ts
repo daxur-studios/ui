@@ -27,6 +27,9 @@ export class TimelineFind {
   readonly start = input.required<number>();
   readonly video = input(false);
   readonly hint = input.required<string>();
+  /** Keep Find open until the matching occurrence has loaded. */
+  readonly canFocus = input(true);
+  readonly focusResult = output<TimelineHit>();
   readonly jump = output<TimelineHit>();
   readonly dismiss = output<void>();
   private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
@@ -77,6 +80,9 @@ export class TimelineFind {
       { injector: this.injector },
     );
   }
+  focusLauncher() {
+    this.launcher().nativeElement.focus();
+  }
   close() {
     if (!this.visible()) return;
     this.dismiss.emit();
@@ -87,6 +93,15 @@ export class TimelineFind {
       ? previous
       : this.launcher().nativeElement
     ).focus({ preventScroll: true });
+  }
+  protected transfer(event: Event) {
+    event.preventDefault();
+    if (!this.canFocus()) return;
+    const hit = this.finder.hit();
+    if (!hit || this.finder.status() !== 'found') return;
+    this.finder.reset();
+    this.visible.set(false);
+    this.focusResult.emit(hit);
   }
   protected clearResult() {
     this.finder.reset();

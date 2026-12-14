@@ -1,3 +1,167 @@
+:host {
+  --ui-gap: calc(var(--ui-space) / 2);
+  --ui-caption: 12px;
+  --ui-outline: 1px solid var(--ui-accent);
+  --ui-selected: color-mix(in srgb, var(--ui-accent) 10%, transparent);
+}
+.itinerary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-gap);
+}
+.itinerary span {
+  border-inline-start: var(--ui-rule);
+  padding-inline-start: var(--ui-gap);
+}
+.estimate {
+  color: var(--ui-link);
+}
+.transfer {
+  --ui-tone: var(--ui-link);
+}
+.activity.transfer {
+  color: var(--ui-text);
+  border-color: var(--ui-link);
+  border-style: dashed;
+  text-align: center;
+  padding-inline: var(--ui-gap);
+  background-image: repeating-linear-gradient(
+    -55deg,
+    transparent 0 var(--ui-gap),
+    var(--ui-selected) var(--ui-gap) var(--ui-space)
+  );
+}
+.slot:not(.summary) {
+  background-color: color-mix(in srgb, currentColor 3%, transparent);
+  border-style: dashed;
+  border-color: color-mix(in srgb, currentColor 32%, transparent);
+  text-align: center;
+}
+.slot.off {
+  --ui-tone: var(--ui-muted);
+  background: transparent;
+  border: none;
+}
+.slot:hover {
+  background-color: color-mix(in srgb, currentColor 14%, transparent);
+}
+.review,
+.actions,
+.seats {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap);
+}
+.review {
+  flex-wrap: wrap;
+  padding: var(--ui-gap) var(--ui-space);
+  border-bottom: var(--ui-rule);
+}
+.target,
+.seats button,
+.candidate {
+  display: grid;
+  gap: calc(var(--ui-gap) / 3);
+  text-align: left;
+}
+.target {
+  margin-right: auto;
+}
+.review span,
+.candidate span,
+.choices span,
+s {
+  color: var(--ui-muted);
+  font-size: var(--ui-caption);
+  font-weight: normal;
+}
+.review [role='status'] {
+  flex-basis: 100%;
+  color: var(--ui-accent);
+  font-size: var(--ui-caption);
+}
+.review .verdict {
+  color: inherit;
+}
+.review strong {
+  color: var(--ui-gantt-guide);
+  margin-right: var(--ui-gap);
+}
+.review ~ ui-gantt {
+  --ui-gantt-range: color-mix(in srgb, var(--ui-link) 28%, transparent);
+  --ui-gantt-padding: var(--ui-gap);
+}
+.draft {
+  --ui-tone: var(--ui-accent);
+  border: 2px dashed currentColor;
+  background: var(--ui-surface-raised);
+  padding-inline: var(--ui-gap);
+}
+.review:focus {
+  outline: none;
+}
+.choices em {
+  display: block;
+  color: var(--ui-gantt-guide);
+  font-style: normal;
+  font-size: var(--ui-caption);
+}
+.window {
+  --ui-tone: var(--ui-link);
+}
+.seats button,
+.candidate {
+  background: var(--ui-surface-raised);
+  padding: var(--ui-gap);
+  white-space: normal;
+  flex: 1;
+}
+.seats button[aria-pressed='true'],
+.candidate[aria-pressed='true'] {
+  outline: var(--ui-outline);
+  background: var(--ui-selected);
+}
+.candidate:disabled,
+.choices button:disabled {
+  opacity: 1;
+  color: var(--ui-muted);
+  background: none;
+}
+.candidate:enabled span {
+  color: var(--ui-accent);
+}
+.candidate:focus-visible,
+.seats button:focus-visible {
+  outline: 2px solid var(--ui-text);
+}
+.apply,
+.apply:hover:enabled {
+  background: var(--ui-accent);
+  color: var(--ui-page);
+}
+dialog {
+  width: min(94%, 440px);
+  padding: var(--ui-space);
+}
+dialog h2 {
+  margin: 0;
+  font-size: 1.2em;
+}
+.choices {
+  max-height: min(48dvh, 430px);
+  overflow: auto;
+  margin-block: var(--ui-gap);
+}
+.choices button {
+  text-align: left;
+  padding: var(--ui-gap);
+}
+.choices span {
+  display: block;
+}
+.choices button:enabled span {
+  color: var(--ui-accent);
+}
 .issue {
   --ui-tone: var(--ui-gantt-guide);
 }
@@ -15,6 +179,18 @@
   white-space: nowrap;
 }
 @media (max-width: 680px) {
+  .seats,
+  .actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .review,
+  .candidate {
+    font-size: var(--ui-caption);
+  }
+  .candidate span {
+    font-size: 11px;
+  }
   .filter label {
     flex: 1;
     min-width: 0;

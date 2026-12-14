@@ -1,0 +1,70 @@
+<header>
+  <b>Compare schedules</b>
+  <span>{{ comparison().scale }} UTC</span>
+</header>
+<div class="columns">
+  @for (col of comparison().columns; track col.name) {
+    @let editing = col.name === active();
+    <section [attr.aria-label]="'Plan ' + col.name" [class.active]="editing">
+      <button
+        type="button"
+        [disabled]="locked() || editing"
+        [attr.aria-pressed]="editing"
+        (click)="switchPlan.emit()"
+      >
+        {{ editing ? 'Editing ' : 'Edit ' }}{{ col.name }}
+      </button>
+      <b [class.warning]="stale() || col.plan.count">
+        @if (stale()) {
+          Review required
+        } @else if (col.plan.count) {
+          {{ col.plan.count }} {{ col.plan.count === 1 ? 'conflict' : 'conflicts' }}
+        } @else if (col.gaps.length) {
+          Existing gap remains
+        } @else {
+          {{ col.plan.changed ? 'Ready to apply' : 'No changes' }}
+        }
+      </b>
+      <div class="totals">
+        <span>Aircraft changes · {{ col.changes }}</span>
+        <span>Seat swaps · {{ col.swaps }}</span>
+        <span>Added ferry · {{ col.minutes }} min</span>
+        <span>{{
+          col.plan.rotations ? 'Route gaps · ' + col.gaps.length : 'Routes unchecked'
+        }}</span>
+      </div>
+      @for (r of col.rows; track r.bar.id) {
+        <div class="item">
+          <b>{{ r.added ? '+ ' : '' }}{{ r.bar.code }} · {{ r.bar.row }}</b>
+          <span>{{ r.bar.label }}{{ r.added ? ' · Ferry' : '' }}</span>
+          <div class="axis" aria-hidden="true">
+            @if (r.old) {
+              <i class="original" [style.left.%]="r.old.left" [style.width.%]="r.old.width"></i>
+            }
+            <i [style.left.%]="r.left" [style.width.%]="r.width"></i>
+          </div>
+          <span>{{ interval(r.bar) }}</span>
+          @if (r.bar.kind === 'leg') {
+            @let pair = assigned(r.bar);
+            <span>{{
+              pair.Captain ? pair.Captain + ' / ' + pair['First officer'] : 'Crew needed'
+            }}</span>
+          }
+        </div>
+      }
+      @if (!stale() && col.plan.count) {
+        <span class="warning">{{ col.plan.headline }}</span>
+      }
+      @for (i of col.gaps; track i.gap.next.id) {
+        <span [class.warning]="i.state !== 'Existing'"
+          >{{ i.state }} · {{ i.gap.route }} ·
+          {{ i.gap.slot ? i.gap.minutes + ' min needed' : 'No slot confirmed' }}</span
+        >
+      }
+    </section>
+  }
+</div>
+<p>
+  Upper line shows saved times. Lower line shows proposed times. Only the active plan will be
+  applied.
+</p>

@@ -1,3 +1,4 @@
+import { adjacentBooking } from './navigation';
 import { TimelineDirectory } from './packing';
 import { indexComparisons, type TimelineComparison } from './comparison';
 import type { TimelineRowMove } from './view';
@@ -10,6 +11,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   computed,
   DestroyRef,
@@ -549,15 +551,43 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
 
   /** Restore keyboard focus by stable identity after repacking, revealing distant bars as needed. */
   focusBar(id: string): boolean {
-    const find = () =>
-      this.barButtons().find((ref) => ref.nativeElement.dataset['id'] === id)?.nativeElement;
-    const button = find();
-    if (button) {
+    return this.focusOccurrence(id, false);
+  }
+  private readonly detector = inject(ChangeDetectorRef);
+  private focusOccurrence(id: string, keyboard: boolean): boolean {
+    const focus = () => {
+      const button = this.barButtons().find(
+        (ref) => ref.nativeElement.dataset['id'] === id,
+      )?.nativeElement;
+      if (!button) return;
       button.focus({ preventScroll: true });
-      return true;
+      // The chart may itself extend below the page fold on a small screen.
+      button.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    };
+    const item = this.layout().items.get(id);
+    if (!item || this.drag || !this.width() || !this.height()) return false;
+    const { bar, lane } = item;
+    const oldTop = this.top();
+    const inTime =
+      bar.start === bar.end
+        ? bar.start >= this.start() && bar.start <= this.end()
+        : bar.end > this.start() && bar.start < this.end();
+    if (!inTime) {
+      if (!this.reveal(id)) return false;
+    } else {
+      const top = this.rowTop(lane);
+      const bottom = top + this.laneHeight();
+      if (top < 0 || bottom > this.height()) {
+        const delta = top < 0 ? top : Math.min(top, bottom - this.height());
+        this.scrollport().nativeElement.scrollTop += delta;
+        this.scroll();
+      }
     }
-    if (!this.reveal(id)) return false;
-    afterNextRender(() => find()?.focus({ preventScroll: true }), { injector: this.injector });
+    if (keyboard) {
+      // A held arrow can repeat before the next frame. Render only when crossing the window.
+      if (oldTop !== this.top()) this.detector.detectChanges();
+      focus();
+    } else afterNextRender(focus, { injector: this.injector });
     return true;
   }
 
@@ -861,12 +891,48 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   }
   protected key(event: KeyboardEvent, bar: T) {
     if (
+      event.key === 'Enter' &&
+      this.selecting() &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.shiftKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      if (!event.repeat) this.activate.emit(bar);
+      return;
+    }
+    if (
       event.key === ' ' &&
       this.selection() !== null &&
       (event.ctrlKey || event.metaKey || event.shiftKey)
     ) {
       event.preventDefault();
       if (!event.repeat) this.toggle(bar);
+      return;
+    }
+    if (
+      (event.key === 'ArrowUp' || event.key === 'ArrowDown') &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !this.drag
+    ) {
+      const { tracks, items } = this.layout();
+      const item = items.get(bar.id);
+      if (!item) return;
+      const next = adjacentBooking(
+        tracks,
+        item,
+        event.key === 'ArrowUp' ? -1 : 1,
+        this.start(),
+        this.end(),
+      );
+      if (next) {
+        event.preventDefault();
+        this.focusOccurrence(next.id, true);
+      }
       return;
     }
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;

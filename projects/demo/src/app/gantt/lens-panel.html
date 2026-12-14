@@ -22,26 +22,32 @@
     </button>
   }
 </div>
+<div class="views" role="group" aria-label="Schedule view">
+  <button [attr.aria-pressed]="!grid()" (click)="switchGrid.emit(false)">Timeline</button>
+  <button [attr.aria-pressed]="grid()" (click)="switchGrid.emit(true)">Grid</button>
+</div>
 @if (lens() === 'Tracking' && !summary()) {
-  <div class="styles" role="group" aria-label="Estimate style">
-    @for (style of styles; track style) {
-      <button [attr.aria-pressed]="style === shape()" (click)="shape.set(style)">
-        <svg viewBox="0 0 24 16" aria-hidden="true">
-          @switch (style) {
-            @case ('Mini bar') {
-              <path d="M1 2h15v5H1zm3 10h19" />
-            }
-            @case ('Bracket') {
-              <path d="M1 7V2h15v5M4 9v5h19V9" />
-            }
-            @case ('Delta') {
-              <path d="M1 2h14l4 4-4 4H1zM15 14h8m-2-2 2 2-2 2" />
-            }
-          }</svg
-        >{{ style }}
-      </button>
-    }
-  </div>
+  @if (!grid()) {
+    <div class="styles" role="group" aria-label="Estimate style">
+      @for (style of styles; track style) {
+        <button [attr.aria-pressed]="style === shape()" (click)="shape.set(style)">
+          <svg viewBox="0 0 24 16" aria-hidden="true">
+            @switch (style) {
+              @case ('Mini bar') {
+                <path d="M1 2h15v5H1zm3 10h19" />
+              }
+              @case ('Bracket') {
+                <path d="M1 7V2h15v5M4 9v5h19V9" />
+              }
+              @case ('Delta') {
+                <path d="M1 2h14l4 4-4 4H1zM15 14h8m-2-2 2 2-2 2" />
+              }
+            }</svg
+          >{{ style }}
+        </button>
+      }
+    </div>
+  }
   <button
     class="feed"
     (click)="revised.set(!revised())"
@@ -54,6 +60,16 @@
 @if (lens() === 'Crew') {
   <button class="styles feed" (click)="assignments.emit()">Flight assignments</button>
 }
+@if (lens() === 'Crew' || locations()) {
+  <button
+    class="feed"
+    [attr.aria-pressed]="locations()"
+    (click)="locations.set(!locations())"
+    title="Check crew transfers using fictional times. Requires move review."
+  >
+    Check locations
+  </button>
+}
 @if (lens() !== 'Schedule') {
   <button
     class="issues"
@@ -64,3 +80,24 @@
     {{ lens() === 'Tracking' ? 'Late only' : lens() === 'Crew' ? 'Flags only' : 'Open only' }}
   </button>
 }
+@if (lens() === 'Schedule' && !summary() && !grid()) {
+  <button
+    class="feed"
+    [attr.aria-pressed]="handling()"
+    (click)="handling.set(!handling())"
+    title="Compare sample airport and FBO requests between linked flights. Open a flagged departure for details."
+  >
+    Check handling
+  </button>
+}
+@if ((lens() === 'Schedule' && !summary()) || continuity()) {
+  <button
+    class="feed"
+    [attr.aria-pressed]="continuity()"
+    (click)="continuity.set(!continuity())"
+    title="Check aircraft locations between flights, including overnight. Requires move review."
+  >
+    Check continuity
+  </button>
+}
+<ng-content />

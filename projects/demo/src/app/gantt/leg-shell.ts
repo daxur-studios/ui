@@ -15,6 +15,7 @@ import type { Segment } from './data';
 })
 export class LegShell {
   readonly bar = input.required<Segment>();
+  readonly attention = input<string>();
   readonly width = input.required<number>();
   readonly trimStart = input.required<boolean>();
   readonly trimEnd = input.required<boolean>();

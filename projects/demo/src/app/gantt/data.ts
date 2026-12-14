@@ -5,8 +5,12 @@ export interface Segment extends TimelineBar {
   code: string;
   /** A local replacement belongs to one occurrence, even after a move. */
   crew?: import('./dispatch').Pair;
+  /** Station identifiers stay stable when a host changes the bar caption. */
+  route?: { from: string; to: string };
   /** Empty repositioning leg in this mock schedule. */
   positioning?: boolean;
+  /** A one-off local addition has no occurrence in the repeating sample schedule. */
+  inserted?: boolean;
   /** Independent mock departure and arrival estimates in absolute UTC minutes. */
   report?: { start: number; end: number };
   /** Daily overview counts flag cells that contain selected bookings. */
@@ -31,7 +35,9 @@ function segment(
   kind: Segment['kind'] = 'leg',
   locked = false,
 ): Segment {
+  const [from, to] = label.split(' → ');
   return {
+    route: kind === 'leg' && from && to ? { from, to } : undefined,
     row,
     id: code,
     positioning: POSITIONING.has(code),

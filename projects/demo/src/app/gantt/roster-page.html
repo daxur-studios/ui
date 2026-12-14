@@ -7,6 +7,8 @@
     [lookup]="provider.lookup"
     [start]="start()"
     hint="Name, flight or C5000 DX 614"
+    [canFocus]="ready()"
+    (focusResult)="focusResult($event)"
     (jump)="jump($event)"
     (dismiss)="match.set(null)"
   />

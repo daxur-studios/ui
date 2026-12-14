@@ -30,6 +30,13 @@ export class ViewUrl {
         const url = new URL(this.initial);
         for (const key of [
           'view',
+          'from',
+          'until',
+          'sort',
+          'desc',
+          'continuity',
+          'handling',
+          'locations',
           'review',
           't',
           'row',
@@ -38,6 +45,7 @@ export class ViewUrl {
           'lens',
           'shape',
           'issues',
+          'standby',
           'period',
           'order',
           'fold',

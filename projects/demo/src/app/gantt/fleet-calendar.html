@@ -1,0 +1,181 @@
+<button class="launch" (click)="openCalendar()" aria-haspopup="dialog">
+  <svg viewBox="0 0 20 20" aria-hidden="true">
+    <path d="M3 4h14v13H3zM6 2v4m8-4v4M3 8h14M6 12h4" />
+  </svg>
+  Calendar
+</button>
+<button class="launch" (click)="openReport()" aria-haspopup="dialog">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 17V9m5 8V3m5 14V7m4 10v-5" /></svg>
+  Capacity
+</button>
+@if (range(); as pinned) {
+  <div class="pinned">
+    <strong>Planning range</strong> {{ rangeLabel(pinned) }} UTC
+    <button (click)="pin.emit(pinned)">Show range</button>
+    <button (click)="pin.emit(null)" aria-label="Clear range">Clear ×</button>
+  </div>
+}
+@if (calendarOpen()) {
+  <dialog (close)="calendarOpen.set(false)" #calendar aria-labelledby="choose-range">
+    <header>
+      <div>
+        <small>Calendar / UTC</small>
+        <h2 id="choose-range">Choose planning range</h2>
+      </div>
+      <button (click)="calendar.close()" aria-label="Close calendar">×</button>
+    </header>
+    <p>Jump to the start and use this range in Grid and Capacity. Bookings stay where they are.</p>
+    <div class="choices">
+      <button (click)="preset('day')">One day</button>
+      <button (click)="preset('week')">Seven days</button>
+      <button (click)="preset('morning')">08:00 – 10:00</button>
+    </div>
+    <div class="dates">
+      <label
+        >From date<input
+          type="date"
+          [value]="first()"
+          (input)="first.set($any($event.target).value)"
+      /></label>
+      <label
+        >To date<input type="date" [value]="last()" (input)="last.set($any($event.target).value)"
+      /></label>
+      @if (!allDay()) {
+        <label
+          >From time<input
+            type="time"
+            [value]="from()"
+            (input)="from.set($any($event.target).value)"
+        /></label>
+        <label
+          >Until time<input
+            type="time"
+            [value]="until()"
+            (input)="until.set($any($event.target).value)"
+        /></label>
+      }
+    </div>
+    <label class="check"
+      ><input
+        type="checkbox"
+        [checked]="allDay()"
+        (change)="allDay.set($any($event.target).checked)"
+      />
+      Whole days, including the last date</label
+    >
+    <p role="status">
+      @if (draft(); as value) {
+        {{ rangeLabel(value) }} UTC · {{ duration(value.end - value.start) }}
+      } @else {
+        Choose valid dates and an end after the start, up to {{ max }} days.
+      }
+    </p>
+    <footer>
+      <button (click)="calendar.close()">Cancel</button>
+      <button class="primary" [disabled]="!draft()" (click)="apply()">Show in planner</button>
+    </footer>
+  </dialog>
+}
+@if (reportOpen()) {
+  <dialog (close)="reportOpen.set(false)" class="report" #report aria-labelledby="capacity-title">
+    @if (snapshot(); as data) {
+      <header>
+        <div>
+          <small>Read-only snapshot / UTC</small>
+          <h2 id="capacity-title">Aircraft capacity</h2>
+        </div>
+        <button (click)="report.close()" aria-label="Close report">×</button>
+      </header>
+      <div class="scope" aria-live="polite">
+        <div>
+          <strong>{{ rangeLabel(data.range) }} UTC</strong>
+          <p>
+            {{ data.criteria }} · {{ data.rows.length }} aircraft · {{ data.count }} matching
+            {{ data.count === 1 ? 'booking' : 'bookings' }}
+          </p>
+        </div>
+        <div>
+          <span>Generated {{ data.stamp }} UTC · v{{ data.version }}</span>
+          <button (click)="refresh()">Refresh report</button>
+        </div>
+      </div>
+      @if (stale()) {
+        <p class="warning" role="alert">
+          Schedule changed to v{{ version() }}. Refresh before using these figures.
+        </p>
+      }
+      <p>
+        Hidden flights, service and closures count. Crew standby doesn’t. Check feasibility before
+        assigning work.
+      </p>
+      @if (data.rows.length) {
+        <div class="stats">
+          <div>
+            <span>Total unbooked</span><b>{{ duration(data.free) }}</b>
+          </div>
+          <div>
+            <span>Longest single gap</span><b>{{ duration(data.rows[0].gap) }}</b>
+          </div>
+        </div>
+        <div class="legend"><span>Booked</span><span>Closed</span><span>Unbooked</span></div>
+        @for (r of data.rows; track r.id) {
+          <article [attr.data-aircraft]="r.id">
+            <div class="row">
+              <div>
+                <strong>{{ r.id }}</strong
+                ><span>{{ r.used }}% occupied</span>
+              </div>
+              <div class="meter">
+                <div class="track" aria-hidden="true">
+                  <i [style.flex-grow]="r.booked"></i><i [style.flex-grow]="r.closed"></i
+                  ><i [style.flex-grow]="r.free"></i>
+                </div>
+                <div>
+                  <span>{{ duration(r.booked) }} booked</span
+                  ><span>{{ duration(r.closed) }} closed</span
+                  ><span>{{ duration(r.free) }} unbooked</span>
+                </div>
+              </div>
+              <div>
+                <strong>{{ duration(r.gap) }} longest</strong
+                ><span>{{ r.longest ? slot(r.longest, data.range) : 'No gap' }}</span>
+              </div>
+              <button
+                [disabled]="stale()"
+                [attr.aria-label]="'Show ' + r.id + ' in planner'"
+                (click)="show(r.id, r.longest)"
+              >
+                Planner →
+              </button>
+            </div>
+            @if (r.overlap) {
+              <p class="warning">
+                {{ duration(r.overlap) }} in conflict · counted once, closures first
+              </p>
+            }
+            @if (r.blocks.length || r.gaps.length) {
+              <details [open]="data.rows.length === 1 && r.gaps.length <= 4">
+                <summary>
+                  {{ r.blocks.length }} {{ r.blocks.length === 1 ? 'closure' : 'closures' }} ·
+                  {{ r.gaps.length }} {{ r.gaps.length === 1 ? 'gap' : 'gaps' }}
+                </summary>
+                <div class="chips">
+                  @for (c of r.blocks; track $index) {
+                    <span class="block">{{ c.label }} · {{ slot(c, data.range) }}</span>
+                  }
+                  @for (g of r.gaps; track g.start) {
+                    <span>{{ slot(g, data.range) }} · {{ duration(g.end - g.start) }}</span>
+                  }
+                </div>
+              </details>
+            }
+          </article>
+        }
+      } @else {
+        <p role="status">
+          No aircraft in this view. Check filters or expand collapsed groups in the planner.
+        </p>
+      }
+    }
+  </dialog>
+}

@@ -56,7 +56,7 @@ export function operations(bar: Segment, revised: boolean, issues: Problem[] = [
       ? { ...bar.report, end: bar.report.end - RECOVERY }
       : bar.report;
   const delta = estimate ? Math.round(estimate.end - bar.end) : null;
-  const pending = PENDING.get(bar.code) ?? [];
+  const pending = bar.inserted ? TASKS : (PENDING.get(bar.code) ?? []);
   return { estimate, delta, pending, issues };
 }
 export type Operations = ReturnType<typeof operations>;
@@ -74,9 +74,13 @@ export function status(lens: Lens, info: Operations) {
     case 'Crew':
       if (issues.length) {
         const icon = issues[0].kind;
-        const text = { pair: 'Pairing', badge: 'Rating', busy: 'Overlap', shift: 'Off shift' }[
-          icon
-        ];
+        const text = {
+          pair: 'Pairing',
+          badge: 'Rating',
+          busy: 'Overlap',
+          shift: 'Off shift',
+          location: 'Location',
+        }[icon];
         return { tone: 'alert', icon, text };
       }
       return { tone: 'ok', icon: 'check', text: 'Cleared' };

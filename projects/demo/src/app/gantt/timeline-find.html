@@ -23,8 +23,21 @@
         [value]="text()"
         (input)="text.set($any($event.target).value); clearResult()"
         (keydown.enter)="seek(1)"
+        (keydown.control.enter)="transfer($event)"
+        (keydown.meta.enter)="transfer($event)"
         (keydown.shift.enter)="seek(-1)"
       />
+      @if (finder.status() === 'found') {
+        <button
+          class="focus"
+          [disabled]="!canFocus()"
+          title="Focus result (Ctrl or Cmd + Enter)"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          (click)="transfer($event)"
+        >
+          Focus result
+        </button>
+      }
       <button aria-label="Previous result" [disabled]="!text().trim()" (click)="seek(-1)">↑</button>
       <button aria-label="Next result" [disabled]="!text().trim()" (click)="seek(1)">↓</button>
       <button aria-label="Close find" (click)="close()">×</button>

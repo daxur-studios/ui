@@ -10,10 +10,13 @@ import {
   inject,
   Injector,
 } from '@angular/core';
+import { validRange } from './planning-range';
+import type { TimelineInterval } from '@daxur-studios/ui';
 import { LENSES, STYLES, type Style, type Lens } from './operations';
 
 /** Explicitly exclude transient selections, bookings and incoming reports. */
 export interface ViewState {
+  range?: TimelineInterval;
   search: string;
   order: string;
   rows: string[];
@@ -37,6 +40,7 @@ function valid(p: Preset, max: number, video: boolean) {
     p &&
     typeof p.name === 'string' &&
     !!p.name.trim() &&
+    (p.range === undefined || (!!p.range && validRange(p.range))) &&
     typeof p.search === 'string' &&
     ['default', 'manual', 'grouped', 'selected', 'reverse', 'detail'].includes(p.order) &&
     strings(p.rows) &&

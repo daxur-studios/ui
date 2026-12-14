@@ -34,7 +34,9 @@ Give apps control of the data, time unit, appearance, validation and persistence
 - [x] Ship [one adoption guide](../../projects/ui/GANTT.md) for Angular screens sharing calendar rulers, bar styles, editing and search.
 - [x] Preview a crew clash before a flight move commits and allow users to review alternative assignments.
 - [x] Protect an open draft from a simulated second planner, including stale destinations, rejection and uncertain save outcomes.
-- [ ] Share selection, filters, exact edits and navigation between the fleet timeline and a sortable grid.
+- [x] Share selection, filters, exact edits and navigation between the fleet timeline and a sortable grid.
+- [x] Distinguish calendar navigation, the editable planner and a dated, filter-aware capacity report.
+- [x] Find, inspect, move, trim and reassign with the keyboard. Keep the same occurrence focused across virtual rows, grid pages and repacking.
 - [ ] Profile the occasional slow frames during rapid week-view pans and check longer sessions with remote activity data.
 
 ## Planning review
@@ -46,12 +48,110 @@ Give apps control of the data, time unit, appearance, validation and persistence
 Open [Review moves](http://daxur-studios-ui.localhost:4200/gantt?review=1). Move DX 105 from 08:30 to 07:50 UTC. During the drag, Sam Dale's other booking on DX 612 lights up. Release to see the original pairing issue and the new overlap. Keep Ada Ross and replace Sam with Ben Lee. Apply together and undo once. To try an aircraft change, set 09:20, choose G-AX04 and compare replacement pairs.
 
 - The opt-in mode keeps the original fleet and video examples available. Slot checks are automatic. Linked items stay put until individually included. Review every proposed item, including changes outside the chart window. Existing issues on changed flights need resolution. Unrelated issues do not block.
-- Suggestions compare each pair with all other draft assignments held fixed. Fewer seat changes come first. The demo does not model crew location, travel feasibility or operational authorisation. It applies in browser memory. Reloading clears edits.
+- Suggestions compare each pair with all other draft assignments held fixed. Fewer seat changes come first. Optional location checks model fictional transfers. The host still owns operational authorisation. It applies in browser memory. Reloading clears edits.
 - [Implementation evidence](../runbook/14_gantt.md#2026-12-14--flight-proposal-review)
 
-### Schedule changes during review
+### Fleet grid
 
-**Four of the seven scenarios now have local examples.** Group moves, blocked groups, another planner editing first, and refresh during editing. Dense keyboard operation and the distinction between date navigation, planning and reporting remain partial. The shared sortable grid comes next. The table below records the initial review.
+Compare [exact bookings](http://daxur-studios-ui.localhost:4200/gantt?view=grid&q=G-AX02) in the visible time range. Click Start to reverse departure order, use checkboxes for selection, select Move to review an exact time or Locate to return to a specific bar. Switching back with Timeline preserves the current time window. [Adoption instructions](../../projects/ui/GANTT.md#compare-exact-bookings-in-a-grid) · [Checks](../runbook/14_gantt.md#2026-12-14--fleet-grid)
+
+### Unified crew board
+
+- [x] Make **Crewing** the editable team entry point. Keep **Sample roster** for the 5,000-person paging exercise.
+- [x] Compare scheduled flights, off-duty days and free time on the same rows at week and hour scales. Keep standby membership after accepting work.
+- [x] Find a flight from a gap or a replacement from an existing booking. Explain exclusions. Preview the new seat, allow editing the partner and apply both together. Cancel leaves the schedule untouched. Undo restores the whole pair.
+- [ ] Ask the host about shift exceptions, transfer time, rest, missing data, location and permissions before allowing operational changes. The fictional demo has no unfilled seats.
+
+See [adoption guide](../../projects/ui/GANTT.md#combine-availability-and-assignments) and [browser scenarios](../../e2e/crew-cover.spec.ts).
+
+### Crew positioning
+
+- [x] Toggle **Check locations** in Crewing or the Crew lens. Share the mode through `locations=1`. Require fleet move review while enabled.
+- [x] Distinguish a direct fit, a transfer estimate, too little time before or after a leg, and missing evidence. Check each proposed pair against the unfiltered schedule. Show the reason and the available interval.
+- [x] Recompute suggested transfers and free time after a swap. Let a flight replace an estimate. Keep the earlier time-only example available for comparison.
+- [ ] Before a pilot agree how the host supplies sign-on locations, through-duty continuity, report and turnaround allowances, actual travel options and confirmations. The current UTC fixture resets at each shift and never books travel.
+
+[Adoption guide](../../projects/ui/GANTT.md#preview-crew-positioning) · [Tests](../../e2e/crew-positioning.spec.ts) · [Runbook](../runbook/14_gantt.md#2026-12-14--crew-positioning)
+
+### Ranked flight alternatives
+
+**Decision to test** — Can a planner identify the extra flying and staffing consequences of two aircraft choices at the same departure time?
+
+- [x] Move [DX 304](http://daxur-studios-ui.localhost:4200/gantt?continuity=1&q=G-AX02&t=480) to 11:30, include DX 305 and choose **Find alternatives**. Compare the 80-minute and 250-minute options. Only the second changes four seats. Crew travel is unchecked in this example.
+- [x] Keep the search voluntary and bounded. Check the complete group, required positioning legs, existing commitments and enabled location rules. Preserve explicit crew choices, show the ranking criteria and require review before applying.
+- [x] Return to other suggestions while both drafts remain untouched. Invalidate the list after a change of revision or a manual edit. Exercise no match, keyboard and small screen paths.
+- [ ] Validate the order of priorities with planners. This fictional example uses the first matching pair and a small time window. Other feasible choices may exist.
+
+[Adoption guide](../../projects/ui/GANTT.md#suggest-alternative-schedules) · [Runbook](../runbook/14_gantt.md#2026-12-14--ranked-flight-alternatives)
+
+### Compare schedules and plan ferries
+
+**Decision to test** — Can a planner see why changing the time alone leaves a gap, compare it with a staffed positioning flight, then undo the entire plan?
+
+- [x] Use [DX 220](http://daxur-studios-ui.localhost:4200/gantt?continuity=1&locations=1&t=270&q=G-AX02). Move it to 07:00, pick Lea and Gus, then **Compare schedules**. Add the London to Edinburgh ferry in B and assign Kai and Robin. Compare the remaining gap with 80 extra flying minutes. Apply B, then Undo.
+- [x] Allow inserts from a published gap even before a locked flight. Recheck exact times, both neighbours, seats and holds. A stale slot needs explicit replacement. No automatic reassignment or real booking.
+- [x] Keep two editable drafts on the same revision. Show UTC times, aircraft, crew, seat swaps, extra flying minutes, conflicts and affected gaps. Confirm one plan only, or discard both.
+- [ ] A production host must supply authoritative route feasibility, real approvals and persistence. The example compares two drafts for one operation.
+
+### Aircraft continuity
+
+Use [Check continuity](http://daxur-studios-ui.localhost:4200/gantt?continuity=1&t=180) for aircraft location, **Check locations** for crew travel and **Check handling** for service records. Each answers a different question.
+
+- [x] Identify the preceding scheduled flight even across midnight or a hidden day. Show gaps in the Schedule lens, grid and inspector. Keep comparison marks and visual links separate from real bookings and dependencies.
+- [x] Check the full projected group and both aircraft before Apply. Show a suggested interval or explain why none is available. Require resolution of new gaps, lost ferry feasibility or reduced space in a gap that already cannot fit a ferry.
+- [x] A suggestion consumes no capacity until explicitly added, staffed and confirmed in [flight review](#compare-schedules-and-plan-ferries).
+
+[Guide](../../projects/ui/GANTT.md#check-aircraft-continuity) · [Browser scenarios](../../e2e/flight-continuity.spec.ts) · [Runbook](../runbook/14_gantt.md#2026-12-14--aircraft-continuity)
+
+### Flight planning presentation
+
+**Open the film first.** Use the individual clips for questions. The proposed design separates browsing, trying changes locally, and confirming a checked proposal. Ask the team which changes should be blocked, which deserve a warning and who should decide.
+
+| Chapter | What to show live | Decision |
+| --- | --- | --- |
+| 1. [Trip legs and handling](http://daxur-studios-ui.localhost:4200/gantt?q=G-AX02&handling=1) | Purple POS is an empty ferry, blue carries passengers. Inspect the departures marked FBO and ICAO. | Same airport and two handlers in London. Different airports on the handling requests in Paris. Should either require confirmation? |
+| 2. [Standby to flight](http://daxur-studios-ui.localhost:4200/gantt?view=assignments&period=week&standby=1&t=0) | Open Robin Shaw's Sunday standby, preview DX 105 and apply. Return to Week. | Did only Sunday change? Can the planner distinguish free time from eligibility? |
+| 3. [Crew positioning](http://daxur-studios-ui.localhost:4200/gantt?view=assignments&q=Ada&locations=1&t=360) | Open DX 105 and **Find cover on board**. Compare Noor, Robin and Ben. | Should a transfer require a confirmed booking before assignment? |
+| 4. [Trial move](http://daxur-studios-ui.localhost:4200/gantt) | Select DX 304 and DX 305. Move together to G-AX04 at 09:45 and 11:57. Switch to Crew. Undo once. | Can the same people operate the new aircraft in the sample? Both legs flag missing ratings. |
+| 5. [Aircraft continuity](http://daxur-studios-ui.localhost:4200/gantt?continuity=1) | Move only DX 304 to G-AX04 at 09:45. Check the missing Dublin to London and London to Paris flights. Cancel. | Should a planner be able to add an unbooked ferry to the same draft? |
+| 6. [Crew review](http://daxur-studios-ui.localhost:4200/gantt?review=1) | Move DX 105 to 07:50. Compare the existing pairing restriction with the new overlap. Choose Ada and Ben. | What must be resolved before applying the time and crew together? |
+| 7. [Calendar and capacity](#calendar-and-capacity) | Compare total free time with the longest usable gap. | Can a 15-minute check fit? |
+| 8. [Recovery](#schedule-changes-during-review) | Simulate an update during the drag. Compare, apply, then undo. | Whose change is reversed? |
+
+**For questions** — `gantt-standby` opens Maya’s duty and Alex’s on-call week on the separate sample roster. `gantt-grid` compares crew by flight. `gantt-assignments` replaces one seat. `gantt-lenses` compares forecasts, tasks and crew. `gantt-crewing` finds a person in the roster. `gantt-filters`, `gantt-rows` and `gantt` show selection across filters, grouping, linked moves, blocked slots and the media timeline. Earlier tours use screenshot steps. For keyboard-only use, demonstrate [Find and focus](#keyboard-planning) live.
+
+**Scope** — Each chapter resets the local data. The large read-only roster and the editable sample teams are independent. A pairing flag communicates the action needed without exposing a medical reason. All restrictions, assignments and ground requests are invented. Check handling compares two pairs of mock service records on linked legs of the same aircraft. The two scheduled Paris legs still say CDG. The discrepancy is in the service request. Neutral links may have no ground data. The host decides whether to block a move. The sandbox demonstrates local edits with undo. Shared branches, publishing, durable history, operational rules and a live backend remain separate work.
+
+**Regenerate locally** — With the [guided recorder](#local-recorder-package) configured and the shared host ready, start the page runner directly. Only the continuous recording of each chapter runs exclusively. The runner queues speech preparation and offline encoding separately as shared GPU jobs. Record any missing optional clips by passing their keys to the same runner. Only assemble after all requested recordings succeed and you verify the latest clips belong together. The [assembler](../../demos/flight-briefing.mjs) uses the latest successful guided clips, the existing Sharp installation, and FFmpeg for title cards, fades, chapters and optional English subtitles. Each `artifacts/videos/flight-briefing/run-*/presentation` folder works offline. Share only the reviewed presentation folder or its MP4. Keep local diagnostics and paths out of the handoff.
+
+```sh
+node demos/record-pages.mjs gantt-handoffs gantt-cover gantt-positioning gantt-sandbox gantt-continuity gantt-review gantt-calendar gantt-recovery
+ae queue run --parallel --gpu --label UI-flight-briefing -- node demos/flight-briefing.mjs
+```
+
+[Recording evidence](../runbook/14_gantt.md#2026-12-14--flight-planning-presentation)
+
+### Calendar and capacity
+
+Try [G-AX02 at 08:00–10:00 UTC](http://daxur-studios-ui.localhost:4200/gantt?q=G-AX02&from=480&until=600). Open **Capacity**. The aircraft has 20 unbooked minutes, split by a wash into two ten-minute gaps. A continuous 15-minute inspection cannot fit. The snapshot ranks aircraft by their longest gap. Check the date, zone, criteria, generation time and revision before following **Planner** to a lane.
+
+1. **Calendar** pins a whole date, several dates or an exact interval up to 31 days. The grid compares the whole range. The timeline can pan away and return with **Show range**. Choosing dates never saves an edit.
+2. **Grid** → **Move** for DX 304. Propose 09:35 instead of 09:15. Confirm explicitly. Reopen **Capacity**, check the stale warning, then refresh. The longer gap is now 30 minutes. Undo restores the old booking.
+3. Filters choose the aircraft. Hidden flights, service and closures on those lanes still consume time. Crew standby does not. Only the fictional local data is covered. Crew eligibility, aircraft position and operational feasibility require separate host checks.
+
+[Guide](../../projects/ui/GANTT.md#report-capacity-for-a-planning-range) · [Evidence](../runbook/14_gantt.md#2026-12-14--calendar-and-capacity)
+
+### Keyboard planning
+
+**All seven evaluation scenarios have local examples.** These cover group moves, blocked groups, a competing update, refresh during editing, keyboard operation, a shared grid, and calendar navigation with a dated report. Concurrency uses a simulated service. This measures the seven example journeys. Real collaboration, workload-specific performance, accessibility validation and host policies such as an unassigned pool are separate acceptance work. The [initial table](#seven-scenarios-at-88db6da) remains a historical baseline.
+
+1. Open [Review moves](http://daxur-studios-ui.localhost:4200/gantt?review=1). Press **Ctrl+F**, type **DX 514** and press **Enter** five times. Each result advances one occurrence, ending on 17 December. **Tab**, **Enter** on Focus result (or **Ctrl+Enter** in Find) hands off to that flight.
+2. Press **Ctrl+Space** to select, **Enter** to inspect, **Escape** to return. Press **Right** for a five-minute proposal. Tab to Aircraft, choose G-AX04 and confirm with Apply changes. Check the focused flight, new time of 10:50 UTC and the confirmation. The demo keeps local edits until reload.
+3. Find **DX 406**. **Down** visits the overlapping standby booking. **Up** returns to the flight. To inspect a full crew roster, find **C5000 DX 614** in [Crewing](http://daxur-studios-ui.localhost:4200/gantt?view=crew), focus the match and press Enter. This roster is read-only.
+
+[Adoption guide](../../projects/ui/GANTT.md#plan-with-the-keyboard) · [Evidence](../runbook/14_gantt.md#2026-12-14--keyboard-planning)
+
+### Schedule changes during review
 
 1. In [Review moves](http://daxur-studios-ui.localhost:4200/gantt?review=1), enable **Update on drag**. Move DX 304 from 09:15 to 09:35. The demo changes the saved flight to 09:20 during the gesture. Review latest preserves 09:35. Review again before Apply. Undo returns to 09:20.
 2. For a competing aircraft, propose DX 105 at 09:20 on G-AX04 with Mia Dean and Kit Park. Expand **Simulate a schedule update** and reserve the proposed slot. Review latest retains your choices and explains the new conflict. Change the aircraft or cancel. The other reservation stays.
@@ -61,7 +161,7 @@ The [host workflow](../../projects/ui/GANTT.md#keep-drafts-safe-during-refresh) 
 
 #### Guided walkthrough
 
-For a narrated interaction copy the `gantt-review` or `gantt-recovery` entry in [pages.mjs](../../demos/pages.mjs). Return a list from `walkthrough(page)`. Give each step a visible locator, short label and one spoken thought. Lead with what the viewer should look at. Use a separate observation when the result needs explaining. The [page runner](../../demos/record-walkthrough.mjs) passes these steps directly to Stop Motion UI. The package handles timing, focus, gestures and continuity checks.
+For a narrated interaction copy the `gantt-review`, `gantt-grid` or `gantt-recovery` entry in [pages.mjs](../../demos/pages.mjs). Return a list from `walkthrough(page)`. Give each step a visible locator, short label and one spoken thought. Lead with what the viewer should look at. Use a separate observation when the result needs explaining. The [page runner](../../demos/record-walkthrough.mjs) passes these steps directly to Stop Motion UI. The package handles timing, focus, gestures and continuity checks.
 
 ```js
 [
@@ -96,7 +196,7 @@ if (!(Test-Path -LiteralPath $dir)) {
 }
 $env:UI_DEMO_RECORDER = (Resolve-Path "$dir/package").Path
 $env:UI_DEMO_BASE_URL = 'http://daxur-studios-ui.localhost:4200'
-ae.cmd queue run --exclusive --label "Daxur UI guided motion" -- node demos/record-pages.mjs gantt-review
+node demos/record-pages.mjs gantt-review
 ```
 
 For development, `UI_DEMO_RECORDER` can also point to a trusted built checkout. The runner checks the same package it records with. [Snapshot evidence](../runbook/14_gantt.md#2026-12-14--recorder-archive)
@@ -153,3 +253,14 @@ Test with a planner before explaining the controls. Ask them to identify what is
 4. **Measure useful capacity.** Agree what counts as a hold, what consumes capacity and how to handle missing coverage. Clip intervals to the report window and account for overlaps. Check long remote sessions, fast week pans, time-zone changes and day boundaries before relying on summaries.
 
 Keep gestures, packing, rendering, focus and typed proposals in the library. A reusable review surface can display host-provided issues and pending changes. The application decides eligibility, priorities, resource continuity, permissions, persistence and communications. Keep the media timeline free to use immediate local edits and Ripple.
+
+## Advance planning
+
+Proposed flight demo, subject to planner feedback. Trips and crew coverage can be planned independently and in either order. Keep these records in the demo host.
+
+- [ ] Create a future trip with ordered legs and visible open seats. Show it before anyone is assigned, without simulated live tracking.
+- [ ] Set a person's availability for a date range. Show dated duty types and times within that range, including exceptions such as training. Keep available, standby, unavailable and unknown distinguishable.
+- [ ] Open a week, inspect a day and assign a person to one leg. Show remaining open seats and any conflicts in both crew and trip views. A duty can exist with no flight or cover several legs.
+- [ ] Remove the assignment and verify the underlying duty and availability remain. Preview affected assignments before accepting a change to coverage. Keep day-of estimates separate from planned times.
+
+Open question for planners — when a leg has no matching duty, should assignment propose a duty for review or require a separately scheduled duty first?

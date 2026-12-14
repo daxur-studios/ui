@@ -1,9 +1,16 @@
-<dialog #sheet aria-labelledby="review-title" (cancel)="$event.preventDefault(); dismiss.emit()">
+<dialog
+  #sheet
+  [class.comparing]="plans() || showingOptions()"
+  aria-labelledby="review-title"
+  (cancel)="$event.preventDefault(); dismiss.emit()"
+>
   @let plan = result();
   @let primary = plan.proposal;
   <header>
     <small>FLEET &nbsp; / &nbsp; LOCAL DRAFT · UTC</small>
-    <h2 id="review-title">Review {{ primary.action === 'move' ? 'move' : 'resize' }}</h2>
+    <h2 id="review-title">
+      Review {{ draft().anchorOnly ? 'ferry' : primary.action === 'move' ? 'move' : 'resize' }}
+    </h2>
     <div
       class="summary"
       aria-live="polite"
@@ -16,7 +23,11 @@
         state() === 'unknown'
       "
     >
-      {{ plan.edits.length }} {{ plan.edits.length === 1 ? 'item' : 'items' }} ·
+      @if (plans() || showingOptions()) {
+        Plan {{ branch() }} ·
+      }
+      @let total = plan.edits.length + draft().ferries.length;
+      {{ total }} {{ total === 1 ? 'item' : 'items' }} ·
       @if (state() === 'stale') {
         Schedule changed · Review required
       } @else if (state() === 'checking') {
@@ -31,6 +42,8 @@
         Enter a time
       } @else if (plan.count) {
         {{ plan.count }} {{ plan.count === 1 ? 'conflict' : 'conflicts' }}
+      } @else if (plan.changed && plan.impacts.length) {
+        Existing gap remains · Advisory
       } @else {
         {{ plan.changed ? 'Ready to apply' : 'No changes' }}
       }
@@ -59,153 +72,343 @@
     }
   </header>
   <div class="body" tabindex="-1">
-    <fieldset [disabled]="locked()">
-      <details>
-        <summary>Simulate a schedule update</summary>
-        <div class="options">
-          <button (click)="simulate.emit('booking')">
-            Another planner moves {{ primary.before.code }}
-          </button>
-          <button [disabled]="!canHold()" (click)="simulate.emit('hold')">
-            Reserve proposed slot
-          </button>
-          @if (!canHold()) {
-            <p>Choose a time or aircraft with a vacant slot to reserve it.</p>
+    @if (showingOptions()) {
+      <section #panel tabindex="-1" class="suggestions" aria-label="Ranked schedules">
+        <b>Alternatives for {{ primary.after.code }} · {{ clock(primary.after.start) }} UTC</b>
+        <p>
+          Each option keeps the group together and closes its route gaps. Shorter ferry flights rank
+          first.
+        </p>
+        @if (!plan.dispatch.locations) {
+          <span class="warning">Crew travel unchecked</span>
+        }
+        <div role="status">
+          @if (shortlist(); as list) {
+            @if (list.length) {
+              {{ list.length }} {{ list.length === 1 ? 'option' : 'options' }} · Preview in B before
+              applying
+            } @else {
+              No other clear schedule found in this search. Try another time or review the selected
+              flights and crew.
+            }
+          } @else {
+            Checking aircraft, routes and crew…
           }
-          <label
-            >On next apply
-            <select [value]="simulation()" (change)="simulation.set($any($event.target).value)">
-              <option value="normal">Normal save</option>
-              <option value="checking">Update during checks</option>
-              <option value="saving">Update during save</option>
-              <option value="reject">Reject request</option>
-              <option value="lost">Lose save reply</option>
-            </select>
-          </label>
         </div>
-      </details>
-      <label class="time">
-        <span
-          >{{ primary.before.code }} · {{ date(originalTime()) }}<br />
-          {{ edge() === 'start' ? 'Start' : 'End' }} time (UTC)
-        </span>
-        <input
-          type="time"
-          autofocus
-          required
-          aria-label="Proposed time UTC"
-          [value]="clock(originalTime())"
-          (input)="retime($any($event.target).value)"
-        />
-      </label>
-      @if (draft().followers.length && primary.after.end !== primary.before.end) {
-        <div class="links">
-          <b>Linked work · {{ draft().followers.length }}</b>
-          <p>Choose which items to shift by {{ primary.after.end - primary.before.end }} min.</p>
-          @for (leg of draft().followers; track leg.id) {
-            <button
-              [disabled]="!leg.movable"
-              [attr.aria-pressed]="draft().included.has(leg.id)"
-              (click)="include(leg.id)"
+        @for (option of shortlist(); track option.draft; let i = $index) {
+          <button class="choice" (click)="previewOption.emit(option)">
+            <b>{{ i + 1 }} · {{ option.row }} · {{ clock(option.start) }} UTC</b>
+            <strong>{{ option.delay ? '+' + option.delay + ' min' : 'As requested' }}</strong>
+            <span
+              >Ferry {{ option.minutes }} min · Seat swaps {{ option.swaps }} · Aircraft changes
+              {{ option.changes }}</span
             >
-              {{
-                !leg.movable ? 'Locked' : draft().included.has(leg.id) ? '✓ Included' : '+ Include'
+            <span
+              >{{
+                option.draft.ferries.length
+                  ? option.draft.ferries.length +
+                    (option.draft.ferries.length === 1 ? ' staffed ferry' : ' staffed ferries')
+                  : 'No extra flights'
               }}
-              {{ leg.code }} · {{ clock(leg.start) }}
+              · Preview in B →</span
+            >
+          </button>
+        }
+        <details>
+          <summary>How are options ranked?</summary>
+          <p>
+            Try the requested time, then 15, 30 or 60 minutes later on the same UTC date. Try the
+            first suitable crew per flight. Manually selected pairs stay fixed.
+          </p>
+          <p>
+            Show different aircraft where possible. Sort by total ferry minutes, seat swaps, delay
+            from your request, then aircraft changes. Count swaps and aircraft changes per existing
+            flight against the saved schedule.
+          </p>
+        </details>
+      </section>
+    }
+    @if (plans(); as pair) {
+      <demo-schedule-compare
+        #panel
+        tabindex="-1"
+        role="group"
+        aria-label="Compare schedules"
+        [plans]="pair"
+        [active]="branch()"
+        [stale]="state() === 'stale'"
+        [locked]="locked() || invalidTime()"
+        (switchPlan)="switchPlan.emit()"
+      />
+    }
+    <div class="editor">
+      <fieldset [disabled]="locked()">
+        @if (!plans() && !draft().anchorOnly) {
+          @if (canSearch() && !showingOptions()) {
+            <button class="find" [disabled]="invalidTime()" (click)="suggest.emit()">
+              Find alternatives
             </button>
           }
-        </div>
-      }
-      @for (reason of plan.blockers; track $index) {
-        <div class="warning" role="alert">{{ reason }}</div>
-      }
-      @for (edit of plan.edits; track edit.before.id; let i = $index) {
-        @let old = edit.before;
-        @let leg = edit.after;
-        <article [attr.aria-label]="leg.code">
-          <h3>
-            {{ leg.code }} <span>{{ leg.label }}</span>
-          </h3>
-          <div class="was">
-            {{ state() === 'stale' ? 'At review' : 'Current' }} · {{ old.row }} ·
-            {{ interval(old) }}
-          </div>
-          <div class="to">Proposed · {{ interval(leg) }}</div>
-          @if (edit.action === 'move') {
+          <button [disabled]="invalidTime()" (click)="switchPlan.emit()">
+            Compare schedules · Copy to B
+          </button>
+        } @else if (plans()) {
+          <b>Editing plan {{ branch() }} · Changes stay in this plan</b>
+          @if (canReturn()) {
+            <button [disabled]="invalidTime()" (click)="returnToOptions.emit()">
+              Back to alternatives
+            </button>
+          }
+        }
+        <details>
+          <summary>Simulate a schedule update</summary>
+          <div class="options">
+            <button (click)="simulate.emit('booking')">
+              Another planner moves {{ primary.before.code }}
+            </button>
+            <button [disabled]="!canHold()" (click)="simulate.emit('hold')">
+              {{ plan.additions.length ? 'Reserve ferry slot' : 'Reserve proposed slot' }}
+            </button>
+            @if (!canHold()) {
+              <p>Choose a time or aircraft with a vacant slot to reserve it.</p>
+            }
             <label
-              >Aircraft
-              <select
-                [attr.aria-label]="'Aircraft for ' + leg.code"
-                (change)="assignAircraft(leg, $any($event.target).value)"
-              >
-                @for (row of aircraft()[i]; track row.id) {
-                  <option [value]="row.id" [selected]="row.id === leg.row">
-                    {{ row.id }} · {{ row.group }} · {{ row.state }}
-                  </option>
-                }
+              >On next apply
+              <select [value]="simulation()" (change)="simulation.set($any($event.target).value)">
+                <option value="normal">Normal save</option>
+                <option value="checking">Update during checks</option>
+                <option value="saving">Update during save</option>
+                <option value="reject">Reject request</option>
+                <option value="lost">Lose save reply</option>
               </select>
             </label>
-          } @else {
-            <p>Aircraft · {{ leg.row }}</p>
-          }
-          @if (leg.kind === 'leg') {
-            @let pair = assigned(leg);
-            @if (draft().crews.has(leg.id)) {
-              <div class="was">
-                Was {{ assigned(old).Captain }} / {{ assigned(old)['First officer'] }}
-              </div>
-            }
-            <div class="pair">{{ pair.Captain }} / {{ pair['First officer'] }}</div>
-            @if (draft().crews.has(leg.id)) {
-              <button (click)="assignCrew(leg.id)">Restore original crew</button>
-            }
-            @for (issue of plan.issues[i]; track $index) {
-              <div class="warning">
-                {{ issue.existing ? 'Existing' : 'New' }} · {{ issue.text }}
-              </div>
-            } @empty {
-              <div class="clear">✓ Crew checks passed</div>
-            }
-            @if (plan.issues[i].length) {
-              @let options = choices()[i];
-              <div class="options">
-                <b>Alternative crews</b>
-                @for (
-                  option of options.slice(0, limit);
-                  track option.pair.Captain + option.pair['First officer']
-                ) {
-                  <button (click)="assignCrew(leg.id, option.pair)">
-                    <span>{{ option.pair.Captain }} / {{ option.pair['First officer'] }}</span>
-                    <strong>{{ option.changed === 1 ? '1 swap' : '2 swaps' }}</strong>
-                  </button>
-                } @empty {
-                  <p>No available pair for this time and aircraft.</p>
-                }
-                @if (options.length > limit) {
-                  <select
-                    [attr.aria-label]="'All available crews for ' + leg.code"
-                    (change)="assignCrew(leg.id, options[+$any($event.target).value].pair)"
-                  >
-                    <option value="" disabled selected>
-                      All {{ options.length }} available pairs
-                    </option>
-                    @for (option of options; track $index) {
-                      <option [value]="$index">
-                        {{ option.pair.Captain }} / {{ option.pair['First officer'] }}
-                      </option>
+          </div>
+        </details>
+        @if (!draft().anchorOnly) {
+          <label class="time">
+            <span
+              >{{ primary.before.code }} · {{ date(originalTime()) }}<br />
+              {{ edge() === 'start' ? 'Start' : 'End' }} time (UTC)
+            </span>
+            <input
+              type="time"
+              autofocus
+              required
+              aria-label="Proposed time UTC"
+              [value]="clock(primary.after[edge()])"
+              (input)="retime($any($event.target).value)"
+            />
+          </label>
+        } @else {
+          <b
+            >Before {{ primary.before.code }} · {{ primary.before.row }} ·
+            {{ interval(primary.before) }}</b
+          >
+          <p>The receiving flight stays unchanged.</p>
+        }
+        <ng-template #continuity>
+          @if (plan.rotations) {
+            <section class="links" aria-label="Aircraft continuity">
+              <b>Aircraft continuity · Whole plan</b>
+              @for (f of ferryRows(); track f.leg.id) {
+                @let leg = f.leg;
+                @let crew = assigned(leg);
+                <article [attr.aria-label]="'Draft ferry ' + leg.code">
+                  <h3>{{ leg.code }} · {{ leg.label }}</h3>
+                  <span>{{ leg.row }} · {{ interval(leg) }} UTC</span>
+                  <b>Before {{ f.next.split('/').at(-1) }} · Draft ferry</b>
+                  @if (f.valid) {
+                    @if (crew.Captain) {
+                      <span class="pair">{{ crew.Captain }} / {{ crew['First officer'] }}</span>
+                      @for (note of plan.dispatch.travelNotes(leg, crew); track note) {
+                        <p>Estimated transfer · {{ note }}</p>
+                      }
                     }
-                  </select>
+                    @if (f.choices.length) {
+                      @if (!crew.Captain) {
+                        @let first = f.choices[0].pair;
+                        <button (click)="staff(leg.id, first)">
+                          Assign {{ first.Captain }} / {{ first['First officer'] }}
+                        </button>
+                      }
+                      <select
+                        [attr.aria-label]="'Crew for ' + leg.code"
+                        (change)="
+                          staff(leg.id, f.choices[+$any($event.target).value].pair);
+                          $any($event.target).value = ''
+                        "
+                      >
+                        <option value="" disabled selected>
+                          {{ crew.Captain ? 'Change crew' : 'Choose crew' }} ·
+                          {{ f.choices.length }} pairs
+                        </option>
+                        @for (option of f.choices; track $index) {
+                          <option [value]="$index">
+                            {{ option.pair.Captain }} / {{ option.pair['First officer']
+                            }}{{ option.travel ? ' · ' + option.travel + 'm travel' : '' }}
+                          </option>
+                        }
+                      </select>
+                    } @else if (!crew.Captain || plan.dispatch.issues.get(leg.id)?.length) {
+                      <p class="warning">No available crew pair for this ferry.</p>
+                    }
+                  }
+                  <button (click)="remove(leg.id)">Remove ferry</button>
+                </article>
+              }
+              @for (impact of plan.impacts; track impact.gap.next.id) {
+                <demo-ferry-preview [gap]="impact.gap" [state]="impact.state" />
+                @if (impact.gap.slot) {
+                  <button [disabled]="hasFerry(impact.gap.next.id)" (click)="add(impact.gap)">
+                    Add ferry · {{ impact.gap.route }}
+                  </button>
                 }
-              </div>
-            }
+              } @empty {
+                <p class="clear">✓ No new route gaps</p>
+              }
+              @if (plan.impacts.length && plan.impacts[0].state !== 'Existing') {
+                <p class="warning">
+                  Close new gaps with a staffed ferry, change aircraft or move connecting flights
+                  together.
+                </p>
+              }
+            </section>
           }
-        </article>
-      }
-    </fieldset>
-    <p>
-      Demo checks cover slots, links, shifts, pairings and qualifications. Location and travel time
-      are unchecked.
-    </p>
+        </ng-template>
+        @if (plans() || draft().anchorOnly) {
+          <ng-container [ngTemplateOutlet]="continuity" />
+        }
+        @if (draft().followers.length && primary.after.end !== primary.before.end) {
+          <div class="links">
+            <b>Linked work · {{ draft().followers.length }}</b>
+            <p>Choose which items to shift by {{ primary.after.end - primary.before.end }} min.</p>
+            @for (leg of draft().followers; track leg.id) {
+              <button
+                [disabled]="!leg.movable"
+                [attr.aria-pressed]="draft().included.has(leg.id)"
+                (click)="include(leg.id)"
+              >
+                {{
+                  !leg.movable
+                    ? 'Locked'
+                    : draft().included.has(leg.id)
+                      ? '✓ Included'
+                      : '+ Include'
+                }}
+                {{ leg.code }} · {{ clock(leg.start) }}
+              </button>
+            }
+          </div>
+        }
+        @for (reason of plan.blockers; track $index) {
+          <div class="warning" role="alert">{{ reason }}</div>
+        }
+
+        @for (edit of plan.edits; track edit.before.id; let i = $index) {
+          @let old = edit.before;
+          @let leg = edit.after;
+          <article [attr.aria-label]="leg.code">
+            <h3>
+              {{ leg.code }} <span>{{ leg.label }}</span>
+            </h3>
+            <div class="was">
+              {{ state() === 'stale' ? 'At review' : 'Current' }} · {{ old.row }} ·
+              {{ interval(old) }}
+            </div>
+            <div class="to">Proposed · {{ interval(leg) }}</div>
+            @if (edit.action === 'move') {
+              <label
+                >Aircraft
+                <select
+                  [attr.aria-label]="'Aircraft for ' + leg.code"
+                  (change)="assignAircraft(leg, $any($event.target).value)"
+                >
+                  @for (row of aircraft()[i]; track row.id) {
+                    <option [value]="row.id" [selected]="row.id === leg.row">
+                      {{ row.id }} · {{ row.group }} · {{ row.state }}
+                    </option>
+                  }
+                </select>
+              </label>
+            } @else {
+              <p>Aircraft · {{ leg.row }}</p>
+            }
+            @if (i === 0 && !plans() && plan.impacts[0]?.state !== 'Existing') {
+              <ng-container [ngTemplateOutlet]="continuity" />
+            }
+            @if (leg.kind === 'leg') {
+              @let pair = assigned(leg);
+              @if (draft().crews.has(leg.id)) {
+                <div class="was">
+                  Was {{ assigned(old).Captain }} / {{ assigned(old)['First officer'] }}
+                </div>
+              }
+              <div class="pair">{{ pair.Captain }} / {{ pair['First officer'] }}</div>
+              @for (note of plan.dispatch.travelNotes(leg, pair); track note) {
+                <p>Estimated transfer · {{ note }}</p>
+              }
+              @if (draft().crews.has(leg.id)) {
+                <button (click)="assignCrew(leg.id)">Restore original crew</button>
+              }
+              @for (issue of plan.issues[i]; track $index) {
+                <div class="warning">
+                  {{ issue.existing ? 'Existing' : 'New' }} · {{ issue.text }}
+                </div>
+              } @empty {
+                <div class="clear">✓ Crew checks passed</div>
+              }
+              @if (plan.issues[i].length) {
+                @let options = choices()[i];
+                <div class="options">
+                  <b>Alternative crews</b>
+                  @for (
+                    option of options.slice(0, limit);
+                    track option.pair.Captain + option.pair['First officer']
+                  ) {
+                    <button (click)="assignCrew(leg.id, option.pair)">
+                      <span>{{ option.pair.Captain }} / {{ option.pair['First officer'] }}</span>
+                      <strong
+                        >{{ option.changed === 1 ? '1 swap' : '2 swaps'
+                        }}{{ option.travel ? ' · ' + option.travel + 'm travel' : '' }}</strong
+                      >
+                    </button>
+                  } @empty {
+                    <p>No available pair for this time and aircraft.</p>
+                  }
+                  @if (options.length > limit) {
+                    <select
+                      [attr.aria-label]="'All available crews for ' + leg.code"
+                      (change)="assignCrew(leg.id, options[+$any($event.target).value].pair)"
+                    >
+                      <option value="" disabled selected>
+                        All {{ options.length }} available pairs
+                      </option>
+                      @for (option of options; track $index) {
+                        <option [value]="$index">
+                          {{ option.pair.Captain }} / {{ option.pair['First officer']
+                          }}{{ option.travel ? ' · ' + option.travel + 'm travel' : '' }}
+                        </option>
+                      }
+                    </select>
+                  }
+                </div>
+              }
+            }
+            @if (i === 0 && !plans() && plan.impacts[0]?.state === 'Existing') {
+              <ng-container [ngTemplateOutlet]="continuity" />
+            }
+          </article>
+        }
+      </fieldset>
+      <p>
+        Demo checks cover slots, links, shifts, pairings and qualifications.
+        {{
+          plan.dispatch.locations
+            ? 'Location checks use fictional travel estimates. No travel is booked.'
+            : 'Crew travel time is unchecked.'
+        }}
+      </p>
+    </div>
   </div>
   <footer>
     <button [disabled]="state() === 'saving' || state() === 'unknown'" (click)="dismiss.emit()">
@@ -215,13 +418,15 @@
       <button class="apply" (click)="refresh.emit()">Review latest</button>
     } @else if (state() === 'unknown') {
       <button class="apply" (click)="reconcile.emit()">Check save result</button>
+    } @else if (showingOptions()) {
+      <button (click)="closeSearch.emit()">Close alternatives</button>
     } @else {
       <button
         class="apply"
         [disabled]="locked() || invalidTime() || plan.count || !plan.changed"
         (click)="submit()"
       >
-        Apply changes
+        {{ plans() ? 'Apply plan ' + branch() : 'Apply changes' }}
       </button>
     }
   </footer>

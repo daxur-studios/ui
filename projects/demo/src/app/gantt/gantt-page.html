@@ -8,12 +8,25 @@
     </a>
     <button
       [attr.aria-pressed]="!crewing() && !assignments() && !video()"
+      [disabled]="!!cover()"
       (click)="changeExample(false)"
     >
       Flights
     </button>
-    <button [attr.aria-pressed]="crewing() || assignments()" (click)="goToCrew()">Crewing</button>
-    <button [attr.aria-pressed]="!crewing() && video()" (click)="changeExample(true)">Video</button>
+    <button
+      [attr.aria-pressed]="crewing() || assignments()"
+      [disabled]="!!cover()"
+      (click)="!assignments() && openAssignments()"
+    >
+      Crewing
+    </button>
+    <button
+      [attr.aria-pressed]="!crewing() && video()"
+      [disabled]="!!cover()"
+      (click)="changeExample(true)"
+    >
+      Video
+    </button>
     @if (!crewing() && !assignments()) {
       <demo-saved-views
         [video]="video()"
@@ -40,6 +53,9 @@
       [dispatch]="dispatch()"
       [lookup]="lookup"
       [(start)]="boardStart"
+      [(reviewLeg)]="cover"
+      [(locations)]="locations"
+      (save)="saveCrew($event.leg, $event.pair)"
       [canUndo]="canUndo()"
       [message]="notice()"
       (roster)="goToCrew()"
@@ -55,68 +71,79 @@
           <h1>{{ video() ? 'Departure sequence' : 'Fleet schedule' }}</h1>
         </div>
         <demo-timeline-find
+          #findControl
           [lookup]="lookup"
           [start]="start()"
           [video]="video()"
           [hint]="video() ? 'Track, title or clip' : 'Flight, aircraft or route'"
+          (focusResult)="jump($event, true)"
           (jump)="jump($event)"
           (dismiss)="endFind()"
         />
-        <div class="tools">
-          <button
-            class="ripple"
-            [disabled]="overview()"
-            [attr.aria-pressed]="selecting() && !overview()"
-            (click)="toggleSelect()"
-            title="Tap bars or drag a box from empty space. Hold Ctrl, Cmd or Shift to add."
-          >
-            <svg viewBox="0 0 24 16" aria-hidden="true">
-              <path d="M2 4V1h4m12 0h4v3m0 8v3h-4M6 15H2v-3m5-5 4 4 6-6" /></svg
-            >Select
-          </button>
-          <button
-            class="ripple"
-            [disabled]="overview() || reviewing()"
-            [attr.aria-pressed]="ripple() && !reviewing()"
-            (click)="toggleRipple()"
-            [title]="
-              reviewing()
-                ? 'Choose linked work during review'
-                : 'Keep the gaps between linked bars when moving or trimming the end'
-            "
-          >
-            <svg viewBox="0 0 24 16" aria-hidden="true">
-              <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
-            >Ripple
-          </button>
-          <button class="undo" (click)="undo()" [disabled]="!canUndo()">↶ Undo</button>
-          <div class="group">
-            <button aria-label="Earlier" (click)="pan(-1)">‹</button>
-            <button title="Reset view" (click)="resetView()">
-              {{ video() ? 'Start' : date() }}
+        <div class="tools" [style.display]="grid() && compact() ? 'flex' : null">
+          @if (!grid()) {
+            <button
+              class="ripple"
+              [disabled]="overview()"
+              [attr.aria-pressed]="selecting() && !overview()"
+              (click)="toggleSelect()"
+              title="Tap bars or drag a box from empty space. Hold Ctrl, Cmd or Shift to add."
+            >
+              <svg viewBox="0 0 24 16" aria-hidden="true">
+                <path d="M2 4V1h4m12 0h4v3m0 8v3h-4M6 15H2v-3m5-5 4 4 6-6" /></svg
+              >Select
             </button>
-            <button aria-label="Later" (click)="pan(1)">›</button>
-          </div>
-          <div class="group">
-            @if (period() === 'hours') {
-              <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">
-                −
+            <button
+              class="ripple"
+              [disabled]="overview() || reviewing()"
+              [attr.aria-pressed]="ripple() && !reviewing()"
+              (click)="toggleRipple()"
+              [title]="
+                reviewing()
+                  ? 'Choose linked work during review'
+                  : 'Keep the gaps between linked bars when moving or trimming the end'
+              "
+            >
+              <svg viewBox="0 0 24 16" aria-hidden="true">
+                <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
+              >Ripple
+            </button>
+          }
+          <button class="undo" (click)="undo()" [disabled]="!canUndo()">↶ Undo</button>
+          @if (!pinnedGrid()) {
+            <div class="group">
+              <button aria-label="Earlier" (click)="pan(-1)">‹</button>
+              <button title="Reset view" (click)="resetView()">
+                {{ video() ? 'Start' : date() }}
               </button>
-              <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
-              <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">
-                +
-              </button>
-            } @else {
-              <button (click)="setPeriod('hours')">Back to hours</button>
-            }
-          </div>
+              <button aria-label="Later" (click)="pan(1)">›</button>
+            </div>
+            <div class="group">
+              @if (period() === 'hours') {
+                <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">
+                  −
+                </button>
+                <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
+                <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">
+                  +
+                </button>
+              } @else {
+                <button (click)="setPeriod('hours')">Back to hours</button>
+              }
+            </div>
+          }
         </div>
       </header>
       <div class="panel">
         @if (!video()) {
           <demo-lens-panel
             [lens]="lens()"
+            [grid]="grid()"
+            (switchGrid)="switchGrid($event)"
             [summary]="overview()"
+            [(continuity)]="continuity"
+            [(handling)]="handling"
+            [(locations)]="locations"
             [selectedOnly]="onlySelected()"
             (choose)="chooseLens($event)"
             (assignments)="openAssignments()"
@@ -124,10 +151,25 @@
             [revised]="revised()"
             (revisedChange)="updateReport($event)"
             [(attention)]="attention"
-          />
+          >
+            <demo-fleet-calendar
+              [start]="start()"
+              [range]="planning()"
+              [version]="snapshot().version"
+              [rows]="view().rows"
+              [bookings]="bars()"
+              [matches]="view().bars"
+              [closures]="reservations()"
+              [criteria]="criteria()"
+              (pin)="pinRange($event)"
+              (inspect)="inspectCapacity($event)"
+            />
+          </demo-lens-panel>
         }
         <demo-timeline-filters
           [video]="video()"
+          [grid]="grid()"
+          [pinned]="pinnedGrid()"
           [compact]="compact()"
           [onlySelected]="onlySelected()"
           [overview]="overview()"
@@ -145,7 +187,7 @@
           (toggleOnly)="toggleOnly()"
           (addMatches)="addMatches()"
         />
-        @if (manual()) {
+        @if (manual() && (!grid() || grouped())) {
           <div class="organize">
             @if (grouped() && !onlySelected()) {
               @for (group of view().groups; track group.id) {
@@ -163,11 +205,13 @@
                 </button>
               }
             }
-            <span
-              >Drag the grips or use ↑ ↓
-              {{ grouped() ? 'within a group' : 'to reorder rows' }}</span
-            >
-            <button class="restore" (click)="resetRows()">Reset rows</button>
+            @if (!grid()) {
+              <span
+                >Drag the grips or use ↑ ↓
+                {{ grouped() ? 'within a group' : 'to reorder rows' }}</span
+              >
+              <button class="restore" (click)="resetRows()">Reset rows</button>
+            }
           </div>
         }
         @if (!view().rows.length && view().groups.length) {
@@ -182,46 +226,66 @@
             </button>
           </div>
         }
-        <ui-gantt
-          [(start)]="start"
-          [rows]="view().rows"
-          [axis]="axis()"
-          [editScope]="overview() ? undefined : bars()"
-          [bars]="displayed()"
-          [guides]="overview() ? [] : guides()"
-          [collision]="collision()"
-          [unavailable]="overview() ? [] : closures()"
-          [links]="overview() ? [] : links()"
-          [sidebarTitle]="video() ? 'Track' : 'Aircraft'"
-          [reorderable]="manual()"
-          [canReorder]="canReorder"
-          (rowMove)="moveRow($event)"
-          [sidebarWidth]="compact() ? (manual() ? 98 : 88) : sidebar"
-          [laneHeight]="76"
-          [tick]="tick()"
-          [snap]="step()"
-          [edgeSnap]="edgeRadius"
-          [selection]="overview() ? null : selection()"
-          (selectionChange)="setSelection($event)"
-          [selecting]="selecting()"
-          (marqueeChange)="marquee.set($event)"
-          [scale]="scale()"
-          [formatTime]="time()"
-          [rowTemplate]="resource"
-          [barTemplate]="content"
-          [comparison]="comparison()"
-          [comparisonTemplate]="interval"
-          [describeBar]="describeBar"
-          [linkMode]="
-            reviewing() ? 'visual' : ripple() ? 'ripple' : video() ? 'visual' : 'validate'
-          "
-          [reviewProposal]="assessment()?.proposal ?? null"
-          (blocked)="receive($event)"
-          (activate)="activate($event)"
-          (edit)="receive($event)"
-          (previewChange)="previewMove($event)"
-          (windowChange)="windowChanged($event)"
-        />
+        <div style="position: relative">
+          <ui-gantt
+            [attr.inert]="grid() ? '' : null"
+            [style.visibility]="grid() ? 'hidden' : null"
+            [(start)]="start"
+            [rows]="view().rows"
+            [axis]="axis()"
+            [editScope]="overview() ? undefined : bars()"
+            [bars]="displayed()"
+            [guides]="overview() ? [] : guides()"
+            [collision]="collision()"
+            [unavailable]="overview() ? [] : closures()"
+            [links]="overview() ? [] : chartLinks()"
+            [sidebarTitle]="video() ? 'Track' : 'Aircraft'"
+            [reorderable]="manual()"
+            [canReorder]="canReorder"
+            (rowMove)="moveRow($event)"
+            [sidebarWidth]="compact() ? (manual() ? 98 : 88) : sidebar"
+            [laneHeight]="76"
+            [tick]="tick()"
+            [snap]="step()"
+            [edgeSnap]="edgeRadius"
+            [selection]="overview() ? null : selection()"
+            (selectionChange)="setSelection($event)"
+            [selecting]="selecting()"
+            (marqueeChange)="marquee.set($event)"
+            [scale]="scale()"
+            [formatTime]="time()"
+            [rowTemplate]="resource"
+            [barTemplate]="content"
+            [comparison]="comparison()"
+            [comparisonTemplate]="interval"
+            [describeBar]="describeBar"
+            [linkMode]="
+              reviewing() ? 'visual' : ripple() ? 'ripple' : video() ? 'visual' : 'validate'
+            "
+            [reviewProposal]="draft()?.anchorOnly ? null : (assessment()?.proposal ?? null)"
+            (blocked)="receive($event)"
+            (activate)="activate($event)"
+            (edit)="receive($event)"
+            (previewChange)="previewMove($event)"
+            (windowChange)="windowChanged($event)"
+          />
+          @if (grid()) {
+            <demo-flight-grid
+              [bookings]="gridBars()"
+              [gaps]="rotations()?.gaps"
+              [selected]="chosen()"
+              [current]="cursor()"
+              [lens]="lens()"
+              [info]="info"
+              [range]="gridRange()"
+              [(order)]="gridOrder"
+              (pick)="setSelection($event)"
+              (inspect)="inspect($event)"
+              (locate)="locate($event)"
+              (move)="startReview($event)"
+            />
+          }
+        </div>
         <div class="strip">
           @if (count() && !marquee()) {
             <button class="clear" aria-label="Clear selection" (click)="clearGroup()">
@@ -231,6 +295,8 @@
               }
               &nbsp; ×
             </button>
+          } @else if (grid()) {
+            <b>Review before applying</b>
           } @else if (video()) {
             <span>Video</span><span class="audio">Audio</span><span class="service">Effects</span>
           } @else if (tracking()) {
@@ -242,16 +308,27 @@
             <span>Customer</span><span class="position">POS · Positioning</span
             ><span class="standby">Standby</span><span class="maintenance">Service</span>
           }
-          @if (!video() && !overview()) {
+          @if (grid() && count()) {
+            <button class="ripple slots" (click)="startReview(selection()![0])">
+              Move selected
+            </button>
+          } @else if (!video() && !overview() && !grid()) {
             <button
               class="ripple slots"
               [attr.aria-pressed]="reviewing()"
+              [disabled]="!!planning() || locations() || continuity()"
               (click)="toggleReview()"
-              title="Preview crew and aircraft conflicts and approve changes before applying"
+              [title]="
+                locations() || continuity()
+                  ? 'Location and continuity checks require review'
+                  : planning()
+                    ? 'Clear the planning range to change review mode'
+                    : 'Preview crew and aircraft conflicts and approve changes before applying'
+              "
             >
               Review moves
             </button>
-            @if (reviewing() && count()) {
+            @if (count()) {
               <button class="ripple slots" (click)="startReview(selection()![0])">
                 Move selected
               </button>
@@ -279,8 +356,17 @@
               </button>
             }
           }
+          @if (extra() && (search() || attention() || onlySelected())) {
+            <button
+              class="ripple slots"
+              (click)="endFind(); notice.set(''); findControl.focusLauncher()"
+            >
+              Return to filter
+            </button>
+          }
           <output
             aria-live="polite"
+            aria-atomic="true"
             [class.dragging]="!!preview()"
             [class.warning]="
               preview()
@@ -306,10 +392,14 @@
               }
             } @else if (!notice() && hidden()) {
               Choose Selected only to move the group
+            } @else if (grid()) {
+              {{ notice() || 'Select with checkboxes · Shift adds a range' }}
             } @else if (!notice() && (selecting() || count())) {
               {{
                 count()
-                  ? 'Drag a selected bar to move the group'
+                  ? count() +
+                    ' selected · ' +
+                    (video() ? '← → Move' : 'Enter for details · ← → Move')
                   : 'Tap bars or drag a box from empty space'
               }}
             } @else {
@@ -328,6 +418,15 @@
           [draft]="pending"
           (draftChange)="draft.set($event); reviewState.set('editing')"
           [result]="assessment()!"
+          [alternate]="alternate()"
+          [branch]="branch()"
+          [shortlist]="shortlist()"
+          [canReturn]="canReturn()"
+          (suggest)="suggest()"
+          (closeSearch)="closeSearch()"
+          (previewOption)="previewOption($event)"
+          (returnToOptions)="returnToOptions()"
+          (switchPlan)="switchPlan()"
           [state]="reviewState()"
           [change]="updateMessage()"
           [canHold]="!!availableHold()"
@@ -339,7 +438,9 @@
         />
       }
       <footer>
-        @if (overview()) {
+        @if (grid()) {
+          Sort with column headings · Open a booking for details · Locate centres it on the timeline
+        } @else if (overview()) {
           Daily totals reflect the current filter.
         } @else {
           @if (tracking()) {
@@ -349,6 +450,9 @@
                 : 'Lower marks show estimated departure and arrival'
             }}
             · Mock data ·
+          }
+          @if (scheduleRotations()) {
+            Dashed line · Unbooked ferry estimate ·
           }
           Drag to move · Pull an edge to trim ·
           {{ selecting() ? 'Tap to select' : 'Click for details' }}
@@ -366,13 +470,26 @@
       </div>
     </ng-template>
     <ng-template #interval let-item let-w="width" let-left="left" let-right="right">
-      <demo-estimate
-        [delta]="info(item).delta ?? 0"
-        [shape]="shape()"
-        [width]="w"
-        [left]="left"
-        [right]="right"
-      />
+      @if (scheduleRotations()) {
+        <svg width="100%" height="100%" aria-hidden="true">
+          <line
+            x2="100%"
+            y1="50%"
+            y2="50%"
+            stroke="var(--ui-gantt-guide)"
+            stroke-dasharray="6 3"
+            stroke-width="3"
+          />
+        </svg>
+      } @else {
+        <demo-estimate
+          [delta]="info(item).delta ?? 0"
+          [shape]="shape()"
+          [width]="w"
+          [left]="left"
+          [right]="right"
+        />
+      }
     </ng-template>
     <ng-template
       #content
@@ -390,6 +507,9 @@
           [bar]="item"
           [width]="width"
           [time]="time()"
+          [attention]="
+            scheduleRotations()?.gaps?.has(item.id) ? 'GAP' : handlingFor(item.id)?.[0]?.flag
+          "
           [trimStart]="left"
           [trimEnd]="right"
         />
@@ -467,8 +587,15 @@
           >
           @if (s.kind === 'leg') {
             @let op = info(s);
+            @if (rotations()?.gaps?.get(s.id); as gap) {
+              <demo-ferry-preview [gap]="gap" />
+              @if (gap.slot) {
+                <button (click)="planFerry(gap)">Plan ferry</button>
+              }
+            }
             <demo-flight-details
               [info]="op"
+              [handoffs]="assignments() ? undefined : handlingFor(s.id)"
               [pair]="assigned(s)"
               [time]="time()"
               [lens]="assignments() ? 'Crew' : lens()"
@@ -476,18 +603,27 @@
             <button (click)="editingCrew.set(true)">Change crew</button>
           }
           @if (assignments()) {
+            <button (click)="findCover(s)">Find cover on board</button>
             <button (click)="showFlight(s)">Show in fleet</button>
           } @else {
-            <p>
-              {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
-              @if (s.resizable) {
-                Hold Alt to trim the start or Shift to trim the end.
-              }
-            </p>
-            @if (reviewing() && s.movable) {
-              <button (click)="startReview(s.id)">Propose move</button>
+            @if (!grid()) {
+              <p>
+                {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
+                @if (s.resizable) {
+                  Hold Alt to trim the start or Shift to trim the end.
+                }
+              </p>
             }
-            <button (click)="focusBar(s)">Zoom to selection</button>
+            @if (!video() && s.movable) {
+              <button (click)="startReview(s.id)">
+                {{ chosen().has(s.id) && count() > 1 ? 'Move selected' : 'Propose move' }}
+              </button>
+            }
+            @if (grid()) {
+              <button (click)="locate(s)">Locate on timeline</button>
+            } @else {
+              <button (click)="focusBar(s)">Zoom to selection</button>
+            }
           }
         }
         <button (click)="details.close()">{{ editingCrew() ? 'Cancel' : 'Close' }}</button>

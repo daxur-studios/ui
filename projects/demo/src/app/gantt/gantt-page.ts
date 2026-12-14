@@ -1,7 +1,16 @@
+import { Rotations, type Gap } from './rotations';
+import { FerryPreview } from './ferry-preview';
+import { handoffs } from './handoffs';
+import { FleetCalendar } from './fleet-calendar';
+import { validRange, rangeLabel } from './planning-range';
+import type { TimelineInterval } from '@daxur-studios/ui';
 import { AssignmentBoard } from './assignment-board';
+import { FlightGrid, GRID_COLUMNS, type GridOrder } from './flight-grid';
 import { MoveReview } from './move-review';
+import { findSchedules, type ScheduleOption } from './schedule-options';
 import {
   assess,
+  addFerry,
   draftFor,
   projectDraft,
   refreshDraft,
@@ -35,6 +44,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
   UiGantt,
+  timelineCapacity,
   TimelineAvailability,
   TimelineConnections,
   groupTimeline,
@@ -140,6 +150,8 @@ function flightPage(day: number) {
     UiGantt,
     RosterPage,
     AssignmentBoard,
+    FlightGrid,
+    FleetCalendar,
     MoveReview,
     CrewEditor,
     TimelineFilters,
@@ -149,6 +161,7 @@ function flightPage(day: number) {
     Estimate,
     LensPanel,
     FlightDetails,
+    FerryPreview,
     SavedViews,
   ],
   templateUrl: './gantt-page.html',
@@ -189,24 +202,52 @@ export class GanttPage {
   );
   protected readonly tracking = computed(() => this.operational() && this.lens() === 'Tracking');
   protected readonly comparison = computed(() => {
+    const rotations = this.scheduleRotations();
+    if (rotations) return (bar: Segment) => rotations.gaps.get(bar.id)?.slot;
     if (!this.tracking()) return undefined;
     const revised = this.revised(),
       shape = this.shape();
     return (bar: Segment) => comparison(bar, operations(bar, revised), shape);
   });
-  protected readonly dispatch = computed(() => new Dispatch(this.bars()));
+  protected readonly locations = signal(false);
+  protected readonly dispatch = computed(
+    () => new Dispatch(this.bars(), undefined, this.locations()),
+  );
   protected readonly assigned = assigned;
   protected readonly info = (bar: Segment) =>
     operations(bar, this.revised(), this.dispatch().issues.get(bar.id));
   protected readonly describeBar = (bar: Segment) => {
-    if (bar.kind !== 'leg' || this.overview()) return '';
+    if (this.overview() || this.video()) return '';
+    const context =
+      bar.code +
+      ' · ' +
+      bar.row +
+      ' · ' +
+      dateLabel(bar.start) +
+      ' UTC' +
+      (bar.movable ? '' : ' · Locked');
+    if (bar.kind !== 'leg') return context;
     const type = bar.positioning ? 'Positioning' : 'Customer';
-    if (!this.operational()) return bar.code + ' · ' + type + (bar.movable ? '' : ' · Locked');
+    if (!this.operational()) {
+      const flags = this.handoffReview()?.issues.get(bar.id) ?? [];
+      const gap = this.scheduleRotations()?.gaps.get(bar.id);
+      const note = gap
+        ? [
+            'Aircraft gap · ' +
+              gap.route +
+              ' · ' +
+              (gap.slot ? 'Ferry suggested, unbooked' : 'No ferry suggested'),
+          ]
+        : [];
+      return [context, type, ...note, ...flags.map((item) => item.flag + ' · ' + item.reason)].join(
+        ' · ',
+      );
+    }
     const info = this.info(bar);
     const state = status(this.lens(), info);
     const estimate = this.tracking() && info.estimate;
     return (
-      bar.code +
+      context +
       ' · ' +
       type +
       ' · ' +
@@ -267,26 +308,75 @@ export class GanttPage {
   protected readonly onlySelected = computed(() => this.only() && !!this.count());
   protected readonly cursor = signal<string | null>(null);
   private readonly finder = viewChild(TimelineFind);
-  private readonly extra = signal<string | null>(null);
+  protected readonly extra = signal<string | null>(null);
   protected readonly lookup: TimelineLookup = async (q) =>
     seekSegment(q, this.video(), this.changes(), this.assignments());
   /** Include the single result even when hidden by the current filter. */
-  protected jump(hit: TimelineHit) {
+  protected jump(hit: TimelineHit, focus = false) {
     this.period.set('hours');
     this.zoom.set(INITIAL);
+    const range = this.planning();
+    if (this.grid() && range && (hit.start >= range.end || hit.end <= range.start))
+      this.grid.set(false);
     this.extra.set(hit.id);
     const group = this.groupIds().get(hit.row);
     if (group && this.collapsed().has(group)) this.toggleGroup(group);
     this.cursor.set(hit.id);
     this.start.set(hit.start);
-    if (!this.pendingFlight) this.reveal(hit.id);
+    if (focus)
+      this.notice.set(
+        this.grid() ? 'Enter for details' : '↑ ↓ Browse · Ctrl + Space Select · Enter Details',
+      );
+    if (!this.pendingFlight) this.reveal(hit.id, focus);
   }
-  private readonly cursorIndex = computed(
+  protected readonly cursorIndex = computed(
     () => this.selection()?.indexOf(this.cursor() ?? '') ?? -1,
   );
+  protected readonly planning = signal<TimelineInterval | null>(null);
+  protected readonly pinnedGrid = computed(
+    () => this.grid() && !!this.planning() && !this.onlySelected(),
+  );
+  protected readonly criteria = computed(() => {
+    const parts = this.onlySelected()
+      ? ['Selected only · ' + this.count()]
+      : [
+          this.search().trim(),
+          this.attention() ? this.lens() + ' issues' : '',
+          this.extra() ? 'Including ' + this.extra() : '',
+        ];
+    if (this.grouped() && !this.onlySelected() && this.collapsed().size)
+      parts.push('Expanded groups only');
+    return parts.filter(Boolean).join(' · ') || 'All aircraft';
+  });
+  protected pinRange(range: TimelineInterval | null) {
+    this.planning.set(range);
+    this.notice.set('');
+    if (!range) return;
+    const span = range.end - range.start;
+    this.period.set(span > WEEK ? 'month' : span > DAY ? 'week' : span === DAY ? 'day' : 'hours');
+    this.zoom.set(INITIAL);
+    this.start.set(range.start);
+    this.notice.set('Range selected · Review moves on');
+  }
+  protected inspectCapacity({
+    row,
+    start,
+    range,
+  }: {
+    row: string;
+    start: number;
+    range: TimelineInterval;
+  }) {
+    this.grid.set(false);
+    this.pinRange(range);
+    this.period.set('hours');
+    this.start.set(start);
+    this.notice.set(row + ' · ' + clock(start) + ' UTC · Review moves on');
+    afterNextRender(() => this.chart().revealRow(row, 'start'), { injector: this.injector });
+  }
   protected readonly period = signal<Period>('hours');
   protected readonly overview = computed(
-    () => this.period() === 'week' || this.period() === 'month',
+    () => !this.grid() && (this.period() === 'week' || this.period() === 'month'),
   );
   protected readonly axis = computed(() => {
     const period = this.period();
@@ -302,7 +392,7 @@ export class GanttPage {
     const period = this.period();
     return period === 'hours' ? SCALES[this.zoom()] : DAY_WIDTH[period] / DAY;
   });
-  private readonly chosen = computed(() => new Set(this.selection()));
+  protected readonly chosen = computed(() => new Set(this.selection()));
   /** A selected-only view temporarily overrides the search, which is restored on exit. */
   private readonly filtered = computed(() => {
     const rows = this.manual() ? (this.custom() ?? this.rows()) : this.rows(),
@@ -361,24 +451,68 @@ export class GanttPage {
     return counts;
   });
   protected readonly hidden = computed(() => {
-    if (!this.count() || this.view().bars === this.bars()) return 0;
+    if (!this.count()) return 0;
+    const bars = this.grid() ? this.gridBars() : this.view().bars;
+    if (bars === this.bars()) return 0;
     const chosen = this.chosen();
     let hidden = chosen.size;
-    for (const b of this.view().bars) if (chosen.has(b.id)) hidden--;
+    for (const b of bars) if (chosen.has(b.id)) hidden--;
     return hidden;
   });
   /** Include matches in the entire time window, even below the fold. */
-  protected readonly matches = computed(() => {
-    const window = this.current();
+  private readonly windowBars = computed(() => {
+    const window = this.planning() ?? this.current();
     if (!window) return [];
-    const chosen = this.chosen();
     return this.view().bars.filter(
       (b) =>
-        !chosen.has(b.id) &&
         b.start < window.end &&
         (b.start === b.end ? b.start >= window.start : b.end > window.start),
     );
   });
+  protected readonly matches = computed(() =>
+    this.windowBars().filter((b) => !this.chosen().has(b.id)),
+  );
+  protected readonly gridBars = computed(() =>
+    this.onlySelected() ? this.view().bars : this.windowBars(),
+  );
+  protected readonly gridRange = computed(() => {
+    if (this.onlySelected()) return 'Selected across dates';
+    const pinned = this.planning();
+    if (pinned) return rangeLabel(pinned);
+    const w = this.current();
+    if (!w) return '';
+    const label = (t: number) => dateLabel(Math.round(t));
+    return (
+      label(w.start) +
+      ' · ' +
+      clock(w.start) +
+      ' – ' +
+      (label(w.start) === label(w.end) ? '' : label(w.end) + ' · ') +
+      clock(w.end)
+    );
+  });
+  private readonly table = viewChild(FlightGrid);
+  protected switchGrid(grid: boolean) {
+    if (this.grid() === grid) return;
+    this.grid.set(grid);
+    this.notice.set('');
+    const id = this.cursor() ?? this.selection()?.at(-1);
+    if (grid && id) afterNextRender(() => this.table()?.reveal(id), { injector: this.injector });
+  }
+  protected locate(bar: Segment) {
+    this.dialog().nativeElement.close();
+    this.grid.set(false);
+    this.period.set('hours');
+    this.cursor.set(bar.id);
+    this.notice.set(bar.code + ' · ' + dateLabel(bar.start) + ' · ' + clock(bar.start) + ' UTC');
+    afterNextRender(
+      () => {
+        this.chart().reveal(bar.id);
+        this.chart().focusBar(bar.id);
+      },
+      { injector: this.injector },
+    );
+  }
   protected addMatches() {
     this.setSelection([...(this.selection() ?? []), ...this.matches().map((b) => b.id)]);
     this.selecting.set(true);
@@ -401,8 +535,16 @@ export class GanttPage {
     this.notice.set('');
   }
   /** Reveal after the filtered rows and new scroll height have actually rendered. */
-  private reveal(id: string) {
-    afterNextRender(() => this.chart().reveal(id), { injector: this.injector });
+  private reveal(id: string, focus = false) {
+    afterNextRender(
+      () => {
+        this.chart()?.reveal(id);
+        if (this.grid())
+          afterNextRender(() => this.table()?.reveal(id, focus), { injector: this.injector });
+        else if (focus) this.chart()?.focusBar(id);
+      },
+      { injector: this.injector },
+    );
   }
   protected visit(direction: number) {
     const ids = this.selection();
@@ -422,7 +564,8 @@ export class GanttPage {
       this.zoom.set(INITIAL);
     }
     this.notice.set(next + 1 + ' / ' + ids.length + ' · ' + id);
-    this.reveal(id);
+    // A wrapped toolbar can put the last virtual row below the phone's page fold.
+    this.reveal(id, this.compact() && !this.grid());
   }
   /** Summarise by UTC start day so a tiny hit target opens a useful detail view. */
   protected readonly displayed = computed(() => {
@@ -501,9 +644,19 @@ export class GanttPage {
     const days = new Set<number>();
     for (let d = this.firstDay() - 1; d <= this.lastDay() + 1; d++) days.add(d);
     if (this.assignments()) {
+      const target = this.cover();
+      if (target) {
+        days.add(sourceDay(target.id));
+        const day = Math.floor(target.start / DAY);
+        for (let d = day - 1; d <= day + 1; d++) days.add(d);
+      }
       const from = this.boardDay();
       for (let d = from - 1; d <= from + this.boardDays() + 1; d++) days.add(d);
     }
+    const range = this.planning();
+    if (range && !this.video())
+      for (let day = Math.floor(range.start / DAY); day <= Math.floor((range.end - 1) / DAY); day++)
+        days.add(day);
     const target = this.extra();
     if (target && !this.video()) days.add(sourceDay(target));
     const drag = this.draggingDay();
@@ -514,6 +667,11 @@ export class GanttPage {
         days.add(sourceDay(edit.id));
         days.add(Math.floor(edit.start / DAY));
         days.add(Math.floor(edit.end / DAY));
+      }
+    if (this.continuity() && !this.video())
+      for (const d of [...days]) {
+        days.add(d - 1);
+        days.add(d + 1);
       }
     return days;
   });
@@ -527,7 +685,7 @@ export class GanttPage {
   });
   private readonly pages = computed(() => [...this.cache().values()]);
   private readonly store = new FlightStore();
-  private readonly snapshot = signal(this.store.snapshot);
+  protected readonly snapshot = signal(this.store.snapshot);
   private readonly videoEdits = signal(new Map<string, Segment>());
   private readonly changes = computed(() =>
     this.video() ? this.videoEdits() : this.snapshot().edits,
@@ -535,16 +693,115 @@ export class GanttPage {
   protected readonly bars = computed(() => {
     const source = this.video() ? clips : this.pages().flatMap((page) => page.bars);
     const edits = this.changes();
-    return source.map((b) => edits.get(b.id) ?? b);
+    const bars = source.map((b) => edits.get(b.id) ?? b);
+    for (const edit of edits.values()) if (edit.inserted) bars.push(edit);
+    return bars;
   });
   private readonly labels = computed(() => new Map(this.bars().map((b) => [b.id, b.label])));
   protected readonly links = computed(() =>
     this.video() ? (this.ripple() ? cuts : []) : this.pages().flatMap((page) => page.links),
   );
+  protected readonly continuity = signal(false);
+  protected readonly rotations = computed(() =>
+    this.continuity() && !this.video() && !this.assignments()
+      ? new Rotations(this.bars(), this.reservations(), timelineCapacity, this.days())
+      : undefined,
+  );
+  protected readonly scheduleRotations = computed(() =>
+    !this.operational() && !this.overview() && !this.grid() ? this.rotations() : undefined,
+  );
+  protected readonly chartLinks = computed(() => {
+    const links = this.handoffReview()?.marked ?? this.links();
+    return this.scheduleRotations()?.mark(links) ?? links;
+  });
+  protected readonly handling = signal(false);
+  protected handlingFor(id: string) {
+    return this.handoffReview()?.issues.get(id);
+  }
+  protected readonly handoffReview = computed(() =>
+    this.handling() && !this.video() && !this.operational() && !this.grid() && !this.overview()
+      ? handoffs(this.bars(), this.links())
+      : null,
+  );
   protected readonly checkSlots = signal(false);
   protected readonly reviewEnabled = signal(false);
-  protected readonly reviewing = computed(() => !this.video() && this.reviewEnabled());
+  protected readonly reviewing = computed(
+    () =>
+      !this.video() &&
+      (this.grid() ||
+        !!this.planning() ||
+        this.locations() ||
+        this.continuity() ||
+        this.reviewEnabled() ||
+        !!this.draft()),
+  );
   protected readonly draft = signal<Draft | null>(null);
+  /** The two immutable branches share one revision and only the active one can be submitted. */
+  private readonly otherDraft = signal<Draft | null>(null);
+  protected readonly alternate = computed(() => {
+    const other = this.otherDraft();
+    return other ? this.checkDraft(other) : null;
+  });
+  protected readonly branch = signal<'A' | 'B'>('A');
+  /** Results belong to an exact proposal, including unsaved choices and the baseline revision. */
+  private readonly optionSearch = signal<{
+    source: Draft;
+    options: ScheduleOption[] | null;
+  } | null>(null);
+  protected readonly shortlist = computed(() => {
+    const search = this.optionSearch();
+    if (!search || !['editing', 'rejected'].includes(this.reviewState())) return;
+    if (!this.otherDraft() && search.source === this.draft()) return search.options;
+    return;
+  });
+  protected readonly canReturn = computed(() => {
+    const search = this.optionSearch();
+    return (
+      !!search &&
+      this.branch() === 'B' &&
+      search.source === this.otherDraft() &&
+      !!search.options?.some((o) => o.draft === this.draft())
+    );
+  });
+  protected async suggest() {
+    const source = this.draft();
+    const base = this.assessment();
+    if (
+      !source ||
+      !base ||
+      this.otherDraft() ||
+      !['editing', 'rejected'].includes(this.reviewState())
+    )
+      return;
+    const request = { source, options: null };
+    this.optionSearch.set(request);
+    const current = () =>
+      !this.destroy.destroyed && this.optionSearch() === request && this.shortlist() === null;
+    const options = await findSchedules(source, base, (draft) => this.checkDraft(draft), current);
+    if (current()) this.optionSearch.set({ source, options });
+  }
+  protected closeSearch() {
+    this.optionSearch.set(null);
+  }
+  protected previewOption(option: ScheduleOption) {
+    if (!this.shortlist()?.includes(option) || option.draft.version !== this.snapshot().version)
+      return;
+    this.switchPlan();
+    this.draft.set(option.draft);
+  }
+  protected returnToOptions() {
+    if (!this.canReturn() || !['editing', 'rejected'].includes(this.reviewState())) return;
+    this.switchPlan();
+    this.otherDraft.set(null);
+  }
+  protected switchPlan() {
+    const active = this.draft();
+    if (!active || !['editing', 'rejected'].includes(this.reviewState())) return;
+    this.draft.set(this.otherDraft() ?? active);
+    this.otherDraft.set(active);
+    this.branch.update((name) => (name === 'A' ? 'B' : 'A'));
+    this.reviewState.set('editing');
+  }
   protected readonly reviewState = signal<ReviewState>('editing');
   protected readonly updateOnDrag = signal(false);
   protected readonly updateMessage = signal('');
@@ -558,10 +815,12 @@ export class GanttPage {
   protected readonly collision = computed(() =>
     !this.video() && this.slotsActive() ? occupiesAircraft : ('allow' as const),
   );
+  protected readonly reservations = computed(() => [
+    ...this.pages().flatMap((page) => page.closures),
+    ...this.snapshot().holds,
+  ]);
   protected readonly closures = computed(() =>
-    this.video() || !this.slotsActive()
-      ? []
-      : [...this.pages().flatMap((page) => page.closures), ...this.snapshot().holds],
+    this.video() || !this.slotsActive() ? [] : this.reservations(),
   );
   protected toggleSlots() {
     this.checkSlots.update((on) => !on);
@@ -577,10 +836,15 @@ export class GanttPage {
           { start: 86, label: 'Playhead' },
           { start: 288, end: 412, label: 'In / out' },
         ]
-      : [
-          { start: 487, label: '08:07' },
-          { start: 630, end: 675, label: 'Slot window' },
-        ],
+      : this.planning()
+        ? [
+            { start: this.planning()!.start, label: 'Range start' },
+            { start: this.planning()!.end, label: 'Range end' },
+          ]
+        : [
+            { start: 487, label: '08:07' },
+            { start: 630, end: 675, label: 'Slot window' },
+          ],
   );
   protected readonly time = computed(() => (this.video() ? frames : clock));
   protected readonly tick = computed(() =>
@@ -653,6 +917,7 @@ export class GanttPage {
     return after.code + ' · ' + this.time()(after.start) + ' – ' + this.time()(after.end) + extra;
   }
   protected readonly viewState = computed<ViewState>(() => ({
+    range: this.planning() ?? undefined,
     search: this.search(),
     order: this.order(),
     rows: (this.custom() ?? []).map((row) => row.id),
@@ -665,6 +930,7 @@ export class GanttPage {
     attention: this.attention(),
   }));
   protected restoreView(state: ViewState) {
+    this.planning.set(state.range ?? null);
     this.filter(state.search);
     this.order.set(state.order);
     const rank = new Map(state.rows.map((id, i) => [id, i]));
@@ -684,36 +950,56 @@ export class GanttPage {
     if (this.compact() && !this.overview()) this.reveal('DX 105');
   }
   private readonly url = new ViewUrl();
+  protected readonly grid = signal(this.url.mode === 'grid');
+  protected readonly gridOrder = signal<GridOrder>({
+    column: this.url.choice('sort', GRID_COLUMNS, 'start'),
+    descending: this.url.query.get('desc') === '1',
+  });
   protected readonly crewing = signal(this.url.mode === 'crew');
   protected readonly assignments = signal(this.url.mode === 'assignments');
   protected readonly boardStart = signal(
     this.assignments() ? this.url.number('t', MORNING) : MORNING,
   );
+  protected readonly cover = signal<Segment | null>(null);
+  private readonly assignmentBoard = viewChild(AssignmentBoard);
+  protected findCover(leg: Segment) {
+    this.dialog().nativeElement.close();
+    this.assignmentBoard()?.review(leg);
+  }
   protected readonly boardSpan = signal(DAY);
   protected readonly editingCrew = signal(false);
   protected openAssignments(start?: number) {
     this.changeExample(false);
+    this.grid.set(false);
     this.boardStart.set(start ?? this.start());
     this.assignments.set(true);
     this.notice.set('');
   }
   protected saveCrew(leg: Segment, pair: Pair) {
-    if (this.dispatch().check(leg, pair).length) return;
+    if (!this.bars().includes(leg) || this.dispatch().check(leg, pair).length) {
+      this.notice.set('Assignment not saved · Review the latest flight and crew');
+      return;
+    }
     this.snapshot.set(this.store.save([{ ...leg, crew: pair }]));
     this.notice.set(leg.code + ' · ' + pair.Captain + ' / ' + pair['First officer'] + ' assigned');
-    this.dialog().nativeElement.close();
+    if (this.dialog().nativeElement.open) this.dialog().nativeElement.close();
   }
   constructor() {
     const url = this.url;
     const video = url.mode === 'video';
+    this.locations.set(url.query.get('locations') === '1');
+    this.continuity.set(url.query.get('continuity') === '1');
+    this.handling.set(url.query.get('handling') === '1');
     this.reviewEnabled.set(url.query.get('review') === '1');
     this.light.set(url.query.get('theme') === 'light');
     if (!this.crewing() && !this.assignments()) {
       this.video.set(video);
       const groups = new Set(this.rows().map((row) => row.group));
+      const range = { start: url.number('from', NaN), end: url.number('until', NaN) };
       this.restoreView({
+        range: !video && validRange(range) ? range : undefined,
         search: url.search,
-        start: url.number('t', video ? 0 : MORNING),
+        start: url.number('t', video ? 0 : validRange(range) ? range.start : MORNING),
         zoom: url.number('z', INITIAL, this.max, 0),
         period: video
           ? 'hours'
@@ -740,8 +1026,15 @@ export class GanttPage {
       if (!view) return null;
       const state = this.viewState();
       return {
-        view: this.video() ? 'video' : undefined,
-        review: this.reviewing() ? 1 : undefined,
+        view: this.video() ? 'video' : this.grid() ? 'grid' : undefined,
+        from: state.range?.start,
+        until: state.range?.end,
+        sort: this.grid() ? this.gridOrder().column : undefined,
+        desc: this.grid() && this.gridOrder().descending ? 1 : undefined,
+        locations: this.locations() && !this.video() ? 1 : undefined,
+        continuity: this.continuity() && !this.video() ? 1 : undefined,
+        handling: this.handling() && !this.video() ? 1 : undefined,
+        review: this.reviewEnabled() && !this.video() ? 1 : undefined,
         t: Math.round(state.start),
         z: state.zoom,
         row: this.view().rows[view.firstRow]?.id,
@@ -783,7 +1076,11 @@ export class GanttPage {
   protected find(direction: number) {
     const day = Math.floor(this.start() / DAY);
     const results = this.view()
-      .bars.filter((b) => this.video() || Math.floor(b.start / DAY) === day)
+      .bars.filter((b) =>
+        this.pinnedGrid()
+          ? b.start < this.planning()!.end && b.end > this.planning()!.start
+          : this.video() || Math.floor(b.start / DAY) === day,
+      )
       .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
     if (!results.length) {
       this.notice.set('No matches on this date');
@@ -810,6 +1107,7 @@ export class GanttPage {
     this.extra.set(null);
   }
   protected goToCrew() {
+    this.grid.set(false);
     this.finder()?.close();
     this.assignments.set(false);
     this.crewing.set(true);
@@ -820,11 +1118,13 @@ export class GanttPage {
     this.assignments.set(false);
     this.crewing.set(false);
     if (this.video() === video) return;
+    this.grid.set(false);
     this.clearGroup();
     this.filter('');
     this.order.set('default');
     this.resetRows();
     this.chooseLens('Schedule');
+    this.planning.set(null);
     this.video.set(video);
     this.notice.set('');
     this.resetView();
@@ -921,10 +1221,15 @@ export class GanttPage {
   private checkDraft(draft: Draft) {
     const proposal = projectDraft(draft);
     const extra = new Map<number, ReturnType<typeof flightPage>>();
-    for (const { after } of [proposal, ...proposal.related]) {
-      for (const time of [after.start, after.end]) {
-        const day = Math.floor(time / DAY);
-        if (!this.cache().has(day) && !extra.has(day)) extra.set(day, flightPage(day));
+    for (const { before, after } of [proposal, ...proposal.related]) {
+      const times = this.continuity()
+        ? [before.start, before.end, after.start, after.end]
+        : [after.start, after.end];
+      const margin = this.continuity() ? 1 : 0;
+      for (const time of times) {
+        const target = Math.floor(time / DAY);
+        for (let day = target - margin; day <= target + margin; day++)
+          if (!this.cache().has(day) && !extra.has(day)) extra.set(day, flightPage(day));
       }
     }
     const pages = [...extra.values()];
@@ -940,15 +1245,42 @@ export class GanttPage {
       bars,
       this.links(),
       this.dispatch(),
-      [...slots.conflicts(proposal)],
+      draft.anchorOnly ? [] : [...slots.conflicts(proposal)],
       closures,
+      pages.length && this.continuity()
+        ? new Rotations(
+            bars,
+            closures,
+            timelineCapacity,
+            new Set([...this.days(), ...extra.keys()]),
+          )
+        : this.rotations(),
+      draft,
     );
+  }
+  /** Repair an existing connection even when the receiving flight itself is locked. */
+  protected planFerry(gap: Gap) {
+    if (!gap.slot) return;
+    this.dialog().nativeElement.close();
+    const anchor = gap.next;
+    const base = draftFor(
+      { before: anchor, after: anchor, action: 'move', related: [] },
+      [],
+      this.snapshot().version,
+    );
+    this.draft.set(addFerry({ ...base, anchorOnly: true }, gap));
+    this.notice.set('Ferry draft · Current schedule unchanged');
   }
   protected startReview(id: string) {
     this.dialog().nativeElement.close();
+    if (this.grid() && this.chosen().has(id) && this.hidden()) {
+      this.notice.set('Blocked · Choose Selected only to review the whole group');
+      return;
+    }
     const proposal = this.chart().proposeMove(id);
-    if (proposal) this.receive(proposal);
-    else this.notice.set('Blocked · Choose a visible, movable item');
+    if (!proposal) this.notice.set('Blocked · Choose a visible, movable item');
+    else if (!this.reviewable(proposal)) this.notice.set(this.describe(proposal));
+    else this.beginReview(proposal);
   }
   protected receive(proposal: TimelineProposal<Segment>) {
     if (this.draft()) return;
@@ -957,6 +1289,9 @@ export class GanttPage {
       else this.apply(proposal);
       return;
     }
+    this.beginReview(proposal);
+  }
+  private beginReview(proposal: TimelineProposal<Segment>) {
     const ids = new Set([proposal.before.id, ...proposal.related.map((e) => e.before.id)]);
     const linked = new TimelineConnections(this.links()).downstream([...ids]).visited;
     const followers =
@@ -1016,6 +1351,12 @@ export class GanttPage {
     if (!draft || this.reviewState() !== 'stale') return;
     const refreshed = refreshDraft(draft, this.bars(), this.snapshot().version);
     if (!refreshed) return;
+    const other = this.otherDraft();
+    if (other) {
+      const refreshedOther = refreshDraft(other, this.bars(), this.snapshot().version);
+      if (!refreshedOther) return;
+      this.otherDraft.set(refreshedOther);
+    }
     this.draft.set(refreshed);
     this.reviewState.set('editing');
     this.updateMessage.set('');
@@ -1062,16 +1403,48 @@ export class GanttPage {
       const proposal = projectDraft(draft);
       this.notice.set(
         'Confirmed locally · ' +
-          [proposal, ...proposal.related].map((e) => e.after.code).join(', ') +
-          ' · Undo available',
+          [
+            ...(draft.anchorOnly ? [] : [proposal, ...proposal.related].map((e) => e.after.code)),
+            ...draft.ferries.map((f) => f.leg.code),
+          ].join(', ') +
+          ' · ' +
+          proposal.after.row +
+          ' · ' +
+          interval(draft.anchorOnly ? draft.ferries[0].leg : proposal.after) +
+          ' UTC · Undo available',
       );
     } else this.notice.set('Draft cancelled · No changes applied by you');
     this.draft.set(null);
+    this.closeSearch();
+    this.otherDraft.set(null);
+    this.branch.set('A');
     this.updateMessage.set('');
     this.reviewState.set('editing');
     const id = draft.request.before.id;
+    const current = this.bars().find((b) => b.id === id);
+    const group = current && this.groupIds().get(current.row);
+    if (group && this.grouped() && this.collapsed().has(group)) {
+      const expanded = new Set(this.collapsed());
+      expanded.delete(group);
+      this.collapsed.set(expanded);
+    }
     if (!this.view().bars.some((b) => b.id === id)) this.extra.set(id);
-    afterNextRender(() => this.chart().focusBar(id), { injector: this.injector });
+    if (this.pinnedGrid() && !this.gridBars().some((b) => b.id === id)) {
+      this.grid.set(false);
+      this.period.set('hours');
+      this.notice.update((message) => message + ' · Outside grid range · Showing timeline');
+    }
+    if (this.grid()) {
+      this.cursor.set(id);
+      afterNextRender(
+        () => {
+          if (this.table()?.reveal(id, true)) return;
+          this.chart().reveal(id);
+          afterNextRender(() => this.table()?.reveal(id, true), { injector: this.injector });
+        },
+        { injector: this.injector },
+      );
+    } else afterNextRender(() => this.chart().focusBar(id), { injector: this.injector });
   }
   private apply(proposal: TimelineProposal<Segment>) {
     const edits = [proposal, ...proposal.related];
@@ -1091,6 +1464,18 @@ export class GanttPage {
     } else {
       const result = this.store.undo(this.snapshot().version);
       if (!result) return;
+      const removed = new Set(
+        [...this.changes().values()]
+          .filter((b) => b.inserted && !result.edits.has(b.id))
+          .map((b) => b.id),
+      );
+      if (removed.size) {
+        const ids = this.selection();
+        if (ids?.some((id) => removed.has(id)))
+          this.setSelection(ids.filter((id) => !removed.has(id)));
+        if (removed.has(this.cursor() ?? '')) this.cursor.set(null);
+        if (removed.has(this.extra() ?? '')) this.extra.set(null);
+      }
       this.snapshot.set(result);
     }
     this.notice.set('Last edit undone');

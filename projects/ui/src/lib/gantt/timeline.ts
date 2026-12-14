@@ -23,6 +23,8 @@ export interface TimelineBar {
 export interface TimelineLink {
   from: string;
   to: string;
+  /** Host-supplied visual emphasis. Describe the reason on the associated bar too. */
+  attention?: boolean;
 }
 
 /** A background range, or a vertical rule when end is absent. */

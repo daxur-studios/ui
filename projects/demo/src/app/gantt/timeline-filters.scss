@@ -165,4 +165,7 @@ select {
   .filters:has(.jump) .find {
     grid-column: 2;
   }
+  .filters.grid .pick {
+    grid-column: 1 / -1;
+  }
 }

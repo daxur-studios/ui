@@ -24,6 +24,12 @@ button:disabled {
   opacity: 0.45;
   cursor: default;
 }
+.focus {
+  font: inherit;
+  color: var(--ui-accent);
+  background: var(--ui-hover);
+  padding-inline: 8px;
+}
 .launch {
   display: flex;
   align-items: center;

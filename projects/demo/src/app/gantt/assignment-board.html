@@ -3,103 +3,311 @@
     <small>DISPATCH &nbsp; / &nbsp; UTC</small>
     <h1>Flight assignments</h1>
   </div>
-  <demo-timeline-find
-    [start]="start()"
-    [lookup]="lookup()"
-    hint="Name, flight, aircraft or route"
-    (jump)="jump($event)"
-    (dismiss)="match.set(null)"
-  />
-  <div class="tools">
-    <button class="home" (click)="roster.emit()">Sample roster</button>
-    <button class="home" [disabled]="!canUndo()" (click)="undo.emit()">↶ Undo</button>
-    <div class="group">
-      <button aria-label="Previous day" (click)="start.set(start() - day)">‹</button>
-      <input
-        class="day"
-        type="date"
-        aria-label="Go to date"
-        [value]="calendarDate(start())"
-        (change)="start.set(onDate(start(), $any($event.target).value))"
-      />
-      <button aria-label="Next day" (click)="start.set(start() + day)">›</button>
+  @if (!reviewLeg()) {
+    <demo-timeline-find
+      [start]="start()"
+      [lookup]="lookup()"
+      hint="Name, flight, aircraft or route"
+      [canFocus]="!!matchId()"
+      (focusResult)="jump($event, true)"
+      (jump)="jump($event)"
+      (dismiss)="match.set(null)"
+    />
+    <div class="tools">
+      <button class="home" (click)="roster.emit()">Sample roster</button>
+      <button class="home" [disabled]="!canUndo()" (click)="undo.emit()">↶ Undo</button>
+      <div class="group">
+        <button aria-label="Previous day" (click)="start.set(start() - day)">‹</button>
+        <input
+          class="day"
+          type="date"
+          aria-label="Go to date"
+          [value]="calendarDate(start())"
+          (change)="start.set(onDate(start(), $any($event.target).value))"
+        />
+        <button aria-label="Next day" (click)="start.set(start() + day)">›</button>
+      </div>
+      <div class="group">
+        <button aria-label="Zoom out" [disabled]="week() || !zoom()" (click)="resize(zoom() - 1)">
+          −
+        </button>
+        <button (click)="showWeek()">{{ week() ? 'Hours' : 'Week' }}</button>
+        <button
+          aria-label="Zoom in"
+          [disabled]="week() || zoom() === max"
+          (click)="resize(zoom() + 1)"
+        >
+          +
+        </button>
+      </div>
     </div>
-    <div class="group">
-      <button aria-label="Zoom out" [disabled]="!zoom()" (click)="resize(zoom() - 1)">−</button>
-      <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="resize(zoom() + 1)">
-        +
-      </button>
-    </div>
-  </div>
+  }
 </header>
 <section>
-  <div class="filter">
-    <label
-      ><input
-        type="search"
-        aria-label="Filter team"
-        placeholder="Filter by name or role"
-        [value]="filter()"
-        (input)="filter.set($any($event.target).value)"
-    /></label>
-    <button [attr.aria-pressed]="flags()" (click)="flags.set(!flags())">Flags only</button>
-    <span>{{ rows().length }} crew · Linked to fleet schedule</span>
-  </div>
+  @if (reviewLeg(); as leg) {
+    @let pair = draft()!;
+    <div #reviewPanel class="review" aria-label="Review crew" role="group" tabindex="-1">
+      <div class="target">
+        <b>{{ leg.code }} · {{ leg.label }}</b>
+        <span>{{ leg.row }} · {{ date(leg.start) }} · {{ period(leg.start, leg.end) }} UTC</span>
+      </div>
+      <div class="seats">
+        @for (seat of seats; track seat) {
+          <button [attr.aria-pressed]="role() === seat" (click)="role.set(seat); showCandidates()">
+            <span>{{ seat }}</span>
+            <b>
+              @if (assigned(leg)[seat] !== pair[seat]) {
+                <s>{{ assigned(leg)[seat] }}</s> →
+              }
+              {{ pair[seat] }}</b
+            >
+          </button>
+        }
+      </div>
+      <div class="actions">
+        <button (click)="finish(false)">Cancel</button>
+        <button class="apply" [disabled]="!changed() || !!problems().length" (click)="finish(true)">
+          Apply assignment
+        </button>
+      </div>
+      <div role="status">
+        @if (selectedRoute(); as route) {
+          @if (!route.blocked) {
+            <div class="itinerary">
+              <b>{{ pair[role()] }}</b>
+              <span>{{ explain(route.inbound) }}</span>
+              @if (route.onward; as next) {
+                <span>{{ explain(next, true) }}</span>
+              }
+            </div>
+          }
+          @for (note of notes(); track note) {
+            <div class="estimate">Estimated transfer · {{ note }} · Travel unbooked</div>
+          }
+        }
+        @if (hint()) {
+          <span>{{ hint() }}</span> ·
+        }
+        @for (problem of problems(); track $index) {
+          <strong>{{ problem.role ? problem.role + ' · ' : '' }}{{ problem.text }}</strong>
+        } @empty {
+          <span class="verdict">{{
+            changed() ? 'Checks passed · Preview only' : 'Choose a replacement below'
+          }}</span>
+        }
+      </div>
+    </div>
+  } @else {
+    <div class="filter">
+      <label
+        ><input
+          type="search"
+          aria-label="Filter team"
+          placeholder="Filter by name or role"
+          [value]="filter()"
+          (input)="match.set(null); filter.set($any($event.target).value)"
+      /></label>
+      <button [attr.aria-pressed]="flags()" (click)="match.set(null); flags.set(!flags())">
+        Flags only
+      </button>
+      <button [attr.aria-pressed]="standby()" (click)="match.set(null); standby.set(!standby())">
+        Standby team
+      </button>
+      <button [attr.aria-pressed]="locations()" (click)="locations.set(!locations())">
+        Check locations
+      </button>
+      <span
+        >{{ rows().length }} crew ·
+        {{
+          week()
+            ? 'Select a day to see hours'
+            : flags()
+              ? 'Open a flagged flight'
+              : 'Choose a free slot or open a flight'
+        }}</span
+      >
+    </div>
+  }
   @if (!rows().length) {
     <div class="filter" role="status">No matching crew</div>
   }
+  <dialog #travelDialog aria-labelledby="trip-title" (keydown.escape)="$event.stopPropagation()">
+    @if (trip(); as item) {
+      <h2 id="trip-title">{{ item.label }}</h2>
+      <p>{{ item.row }} · {{ date(item.start) }}</p>
+      <p>{{ item.detail }}</p>
+      <p>
+        Fictional estimate before the next departure. Turning off location checks hides this
+        estimate.
+      </p>
+      @if (!reviewLeg()) {
+        <button (click)="replan(item)">Find flights instead</button>
+      }
+      <button (click)="travelDialog.close()">Close</button>
+    }
+  </dialog>
+  <dialog #picker aria-labelledby="gap-title" (close)="gap.set(null)">
+    @if (gap(); as slot) {
+      <h2 id="gap-title">{{ slot.person.label }} · {{ slot.person.role }}</h2>
+      <p>{{ slot.label }} · {{ date(slot.start) }} · {{ slot.detail }} UTC</p>
+      @if (slot.flexibleEnd) {
+        <p>
+          Flights can replace the estimated transfer before {{ time(slot.flexibleEnd) }}. Both
+          connections are rechecked.
+        </p>
+      }
+      <b>{{ slot.flexibleEnd ? 'Flight options' : 'Flights inside this slot' }}</b>
+      <div class="choices">
+        @for (choice of choices(); track choice.leg.id) {
+          <button
+            [disabled]="!!choice.reason"
+            (click)="review(choice.leg, slot.person.role, choice.pair)"
+          >
+            <b>{{ choice.leg.code }} · {{ choice.leg.label }}</b>
+            {{ period(choice.leg.start, choice.leg.end) }}
+            @if (choice.issue) {
+              <em>{{ choice.issue }}</em>
+            }
+            @if (!choice.reason && choice.journey; as route) {
+              <span
+                >{{ route.summary }}{{ choice.overlapsEstimate ? ' · Replan transfer' : '' }}</span
+              >
+            }
+            <span>{{ choice.reason || 'Replace ' + choice.replacing }}</span>
+          </button>
+        } @empty {
+          <p>No flights fit this window.</p>
+        }
+      </div>
+      <button (click)="picker.close()">Close</button>
+    }
+  </dialog>
   <ui-gantt
     [(start)]="start"
     [rows]="rows()"
-    [bars]="bookings()"
+    [bars]="bars()"
+    [guides]="guides()"
+    [axis]="week() ? axis : undefined"
     [scale]="scale()"
     [tick]="tick()"
     [formatTime]="time"
-    [sidebarWidth]="compact() ? 112 : 184"
-    sidebarTitle="Crew member"
+    [sidebarWidth]="reviewLeg() ? (compact() ? 136 : 228) : compact() ? 112 : 184"
+    [sidebarTitle]="reviewLeg() ? available() + ' available' : 'Crew member'"
     [laneHeight]="72"
     [rowTemplate]="member"
     [barTemplate]="booking"
     [describeBar]="describe"
-    (activate)="inspect.emit($event.leg)"
+    (activate)="open($event)"
     (windowChange)="windowChanged($event)"
   />
   <div class="legend">
-    <span class="flight">Customer</span><span class="position">Positioning</span
+    @if (week()) {
+      <span class="flight">Assigned</span>
+    } @else {
+      <span class="flight">Customer</span><span class="position">Positioning</span>
+    }
+    <span class="ready">Free</span><span class="standby">Standby</span
     ><span class="issue">Needs review</span>
+    @if (locations()) {
+      <span class="transfer">Estimated transfer</span>
+    }
+    @if (reviewLeg()) {
+      <span class="window">Flight window</span>
+    }
   </div>
 </section>
 <footer>
-  Open a flight to change its crew · Demo shifts in UTC
-  <output aria-live="polite">{{ message() }}</output>
+  {{
+    locations()
+      ? 'Demo locations · Free time excludes estimated transfers · No travel booked'
+      : reviewLeg()
+        ? 'Choose a name to preview a replacement'
+        : 'Free time excludes all bookings · Demo shifts in UTC'
+  }}
+  <output aria-live="polite">{{ reviewLeg() ? '' : message() }}</output>
 </footer>
 <ng-template #member let-person>
-  <div class="member">
-    <b>{{ person.label }}</b
-    ><span
-      >{{ person.role }}
-      <i
-        >·
-        {{
-          person.shift[1] === day ? 'All day' : time(person.shift[0]) + '–' + time(person.shift[1])
-        }}</i
-      ></span
+  @if (reviewLeg()) {
+    @let option = candidates().get(person.id);
+    @let reason = option?.reason;
+    <button
+      class="candidate"
+      [attr.data-person]="person.id"
+      [disabled]="!!reason"
+      [attr.title]="reason || option?.summary"
+      [attr.aria-label]="reason && locations() ? person.label + ' · ' + reason : null"
+      [attr.aria-pressed]="draft()![role()] === person.id"
+      (click)="pick(person.id)"
     >
-  </div>
+      <b>{{ person.label }}</b>
+      <span>{{
+        option?.summary ||
+          (draft()![role()] === person.id
+            ? 'Selected'
+            : person.standby
+              ? 'Available · Standby'
+              : 'Available')
+      }}</span>
+    </button>
+  } @else {
+    <div class="member">
+      <b>{{ person.label }}</b
+      ><span
+        >{{ person.role }} <i>· {{ shift(person) }}</i></span
+      >
+    </div>
+  }
 </ng-template>
 <ng-template #booking let-b let-w="width">
-  @let problem = warning(b);
-  <span
-    class="activity"
-    [class]="problem ? 'issue' : b.leg.positioning ? 'position' : 'flight'"
-    [class.located]="match()?.id === b.leg.id && match()?.row === b.row"
-  >
-    <b
-      >{{ problem ? '! ' : '' }}{{ w >= 68 ? b.leg.code : '' }}
-      {{ b.leg.positioning && w >= 100 ? 'POS' : w >= 160 ? b.leg.label : '' }}</b
+  @if (b.kind === 'transfer') {
+    <span class="activity transfer"
+      ><b>{{ w >= 90 ? b.label : w >= 48 ? 'Est.' : '' }}</b>
+      @if (w >= 90) {
+        <span>{{ time(b.start) }}–{{ time(b.end) }}</span>
+      }
+    </span>
+  } @else if (b.kind === 'draft') {
+    <span class="activity draft"
+      ><b>{{ b.label }}</b
+      ><span>Draft</span></span
     >
-    @if (w >= 82) {
-      <span>{{ problem && w >= 144 ? problem : time(b.start) + ' – ' + time(b.end) }}</span>
-    }
-  </span>
+  } @else if (b.person) {
+    <span
+      class="activity slot"
+      [class.summary]="week()"
+      [class]="
+        b.flagged
+          ? 'issue'
+          : b.first !== undefined
+            ? 'flight'
+            : b.label === 'Off duty'
+              ? 'off'
+              : b.person.standby
+                ? 'standby'
+                : 'ready'
+      "
+    >
+      @if (w >= 54) {
+        <b>{{ b.flagged ? '! ' : '' }}{{ b.label }}</b>
+      }
+      @if (w >= 94) {
+        <span>{{ b.detail }}</span>
+      }
+    </span>
+  } @else {
+    @let problem = warning(b);
+    <span
+      class="activity"
+      [class]="problem ? 'issue' : b.leg.positioning ? 'position' : 'flight'"
+      [class.located]="match()?.id === b.leg.id && match()?.row === b.row"
+    >
+      <b
+        >{{ problem ? '! ' : '' }}{{ w >= 58 ? b.leg.code : '' }}
+        {{ b.leg.positioning && w >= 100 ? 'POS' : w >= 160 ? b.leg.label : '' }}</b
+      >
+      @if (w >= 82) {
+        <span>{{ problem && w >= 144 ? problem : time(b.start) + ' – ' + time(b.end) }}</span>
+      }
+    </span>
+  }
 </ng-template>

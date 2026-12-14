@@ -59,7 +59,7 @@ export class FlightStore {
     else if (allowed) {
       const result = validate();
       if (!result.count && result.changed) {
-        this.save(result.edits.map((edit) => edit.after));
+        this.save([...result.edits.map((edit) => edit.after), ...result.additions]);
         outcome = 'confirmed';
       }
     }
@@ -88,11 +88,13 @@ export class FlightStore {
 
 /** Find a genuinely vacant part of the proposed slot for a competing aircraft hold. */
 export function competingHold(plan: Assessment, version: number): TimelineClosure | undefined {
-  const { before, after } = plan.proposal;
+  const { before } = plan.proposal;
+  const after = plan.additions[0] ?? plan.proposal.after;
   if (after.kind === 'standby') return;
   const originals = new Map(plan.edits.map((edit) => [edit.before.id, edit.before]));
   const busy = [
     ...plan.schedule
+      .filter((bar) => !plan.additions.includes(bar))
       .map((bar) => originals.get(bar.id) ?? bar)
       .filter((bar) => bar.kind !== 'standby'),
     ...plan.closures,

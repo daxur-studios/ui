@@ -42,6 +42,7 @@ export * from './lib/gantt/timeline';
 export * from './lib/gantt/view';
 export * from './lib/gantt/source';
 export * from './lib/gantt/calendar';
+export * from './lib/gantt/capacity';
 export * from './lib/gantt/comparison';
 export * from './lib/gantt/availability';
 export * from './lib/gantt/connections';

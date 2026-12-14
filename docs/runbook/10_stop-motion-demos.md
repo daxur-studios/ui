@@ -44,3 +44,37 @@ The recipe now sets `audioProvider: daxurSpeech({voice: 'Fola'})`. Its normal co
 `npm.cmd run demo:video -- --json` succeeded: `ignore/demo-videos/run-WLRWyH/demo.mp4`, 11.8 seconds, 1280x800, 30 fps H.264/AAC, 225542 bytes, three Gemini clips. Action-count/toggle assertions passed and the contact sheet shows the expected states. A second installed `capture` command produced `run-k9KYuo` with all three normalized cache WAVs unchanged (same names/modification times and no additions). The tool's separate direct Daxur repeat request also reported `cached: true`. The dedicated app server on 4239 stopped after capture. Standalone NodeNext recipe type checking and whitespace checks passed; Stop Motion UI's three runtime tests, package build and skill/records checks passed upstream.
 
 Deliver this new video in Codex with `![Gemini-narrated button demo](D:/code/@daxur-studios/ui/ignore/demo-videos/run-WLRWyH/demo.mp4)`. Actual human listening quality and a full remote coding rehearsal remain open; the prior phone playback confirmation belongs to the earlier supplied-audio clip. All changes are left uncommitted.
+
+<a id="page-queue"></a>
+
+## 2026-12-14 — Release the queue between pages
+
+Two multi-page recordings held exclusive access for 161 and 210 seconds. Nine other observed invocations selected one page each. Individual recordings stay exclusive throughout so the recorder can check continuous motion.
+
+Start `node demos/record-pages.mjs sigil flight` directly with the local `ae` CLI on PATH. The [coordinator](../../demos/queue-pages.mjs) waits for each page to exit before submitting another. A queued single page still works. An outer ticket wrapping multiple pages fails before capture. The last page refreshes the gallery under exclusive access. Ordinary failures allow independent pages to run and make the overall command fail. Cancellation or timeout stops further submissions. If the last page never starts, earlier clips remain in their run folders and the gallery keeps its previous entries. Check the sources before combining clips since the shared app may change between pages.
+
+All nine checks passed with `node --test demos/queue-pages.test.mjs`. In a temporary queue with the real launcher and substitute walkthroughs, a shared test queued during page one ran before page two. The gallery was written only at the end. Cancelling the first waiting ticket of a second batch returned 130 without submitting its sibling. No narrated videos or fresh performance measurements were made.
+
+<a id="recording-stages"></a>
+
+## 2026-12-14 — Reserve the machine for continuous capture
+
+Supersedes the single-page exception above. Start `node demos/record-pages.mjs gantt-review` directly, even for one page. See the [recorder setup](../plans/14_gantt.md#local-recorder-package). An outer queue ticket now fails immediately because a child cannot release its parent's reservation. The runner defaults to the shared demo origin. It never needs a second app server.
+
+| Stage | Access | What happens |
+| --- | --- | --- |
+| Narration | Shared GPU | Check the recorder and the initial page in a disposable browser. Close it, then prepare local Kokoro speech or reuse normalized clips keyed by text, provider, version and voice. |
+| Recording | Exclusive GPU | The standalone capture command checks the route and steps against the speech plan on a fresh page. It uses supplied WAVs, performs the live actions and assertions, checks continuity and saves source frames. |
+| Encoding | Shared GPU | Render that exact scenario offline. Verify narration count and copy the matching motion report beside the MP4. Remove only that successful take's temporary frames. |
+| Screenshot tours | Shared GPU throughout | Run the existing reconstruction recipe with the original frame rate. It has no live frame pacing to protect. |
+
+The [coordinator](../../demos/queue-pages.mjs) submits one stage at a time. A guided page's preparation and capture live in `artifacts/videos/<key>/take-<uuid>/`. Its published video remains in a separate `run-*` folder under the same page. The gallery requires the continuity file for guided footage and publishes HTML by atomic rename after the batch. Failed recordings never trigger encoding. A cancelled or failed encode can leave diagnostic frames in its take folder. Keep the take and rendered output together when reviewing local provenance. The queue and Stop Motion UI package were unchanged.
+
+### Verification
+
+- All 23 tests passed with `node --test demos/queue-pages.test.mjs`. A separate isolated queue rehearsal put another test between capture and encoding and stopped a batch on cancellation (130).
+- An empty local cache produced a 2.411 second PCM WAV. A repeat reused the exact file without changing its timestamp. The real screenshot recipe for `sigil` ran as one shared job for 77.2 seconds and produced a 19.25 second H.264/AAC video with five clips. Its contact sheet showed both themes.
+- During concurrent app edits, a TypeScript error overlay blocked the first guided click. No encode followed, the independent screenshot tour still ran and the batch reported failure. A later host restart failed preparation without claiming exclusive access. The runner now checks for a visible build overlay before motion. The shared host recovered without any changes to the application from this work.
+- The successful guided capture prepared cached speech in 3.305 seconds and held exclusive access for 42.641 seconds. Its continuity report contains four clicks, one point and one drag with 27 sampled frames. Two waiting jobs began in the next second. A separate page prepared eight narration clips in 89.586 seconds alongside a 68.555 second test. The original encode waited behind another exclusive ticket. These are observed queue times under load.
+- The first `UI-encoding-gantt-review` ticket waited 240.907 seconds and ran for 12.925 seconds alongside another project's test. The new stable label now has a duration sample for short-job admission. This change reduces time spent holding exclusive access. A busy queue can still delay delivery.
+- `artifacts/videos/gantt-review/run-jDA5RG/` contains a 34.767 second H.264/AAC export at 30 fps. Verified all 11 narration lines, matching motion report, non-silent audio (peak −2 dB), gallery link and source frame cleanup. Inspected the contact sheet for the drag, review, change and undo. No listening or gameplay impact assessment.

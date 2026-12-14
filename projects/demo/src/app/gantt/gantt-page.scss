@@ -302,9 +302,6 @@ dialog button {
   width: 100%;
 }
 @media (max-width: 680px) {
-  nav button {
-    padding-inline: 6px;
-  }
   nav a {
     margin-right: 0;
   }
@@ -328,6 +325,7 @@ dialog button {
     grid-template-columns: repeat(6, minmax(0, 1fr));
     font-size: 12px;
   }
+
   .tools button {
     padding: 0 5px;
     min-width: 26px;
@@ -347,6 +345,7 @@ dialog button {
   }
   ui-gantt {
     --ui-gantt-height: clamp(340px, calc(100dvh - 404px), 920px);
+    --ui-gantt-padding: 10px;
   }
   .group {
     font-size: 12px;
@@ -363,9 +362,6 @@ dialog button {
   }
   .panel {
     margin-block: 9px;
-  }
-  ui-gantt {
-    --ui-gantt-padding: 10px;
   }
   .strip {
     gap: 10px;
@@ -404,11 +400,6 @@ output.warning {
   }
 }
 
-.empty {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-filter-gap, 8px);
-}
 .empty button {
   color: var(--ui-accent);
 }
@@ -427,13 +418,12 @@ output.warning {
   color: var(--ui-tone);
   background: color-mix(in srgb, var(--ui-tone) 18%, var(--ui-surface));
 }
-.segment.current,
-demo-leg-shell.current,
-demo-flight-bar.current {
+.current {
   outline: 2px solid var(--ui-accent);
   outline-offset: -3px;
 }
 
+.empty,
 .organize,
 .fold {
   display: flex;
@@ -477,7 +467,7 @@ demo-flight-bar.current {
   margin-left: auto;
   color: var(--ui-accent);
 }
-.organize ~ ui-gantt {
+.organize ~ div ui-gantt {
   --ui-gantt-drop: var(--ui-accent);
   --ui-gantt-padding: 10px;
   --ui-gantt-height: clamp(340px, calc(100dvh - 436px), 920px);
@@ -505,7 +495,7 @@ demo-flight-bar.current {
   .organize:has(.fold) > span {
     display: none;
   }
-  .organize ~ ui-gantt {
+  .organize ~ div ui-gantt {
     --ui-gantt-grip-width: 26px;
     --ui-gantt-padding: 4px;
     --ui-gantt-height: clamp(320px, calc(100dvh - 450px), 920px);

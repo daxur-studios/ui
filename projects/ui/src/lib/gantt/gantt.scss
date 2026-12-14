@@ -111,6 +111,10 @@ svg {
   stroke-width: var(--ui-gantt-link-width, 1.6);
   fill: none;
 }
+path.attention {
+  stroke: var(--ui-gantt-link-alert, var(--ui-gantt-invalid, var(--_ui-text)));
+  stroke-width: var(--ui-gantt-link-alert-width, 3);
+}
 .bar {
   position: absolute;
   display: block;
@@ -126,8 +130,12 @@ svg {
   padding: var(--ui-gantt-bar-padding, 0);
   text-align: inherit;
 }
-.bar:focus-visible,
-.bar:hover {
+.bar:focus-visible {
+  outline: 2px solid var(--ui-gantt-focus, var(--_ui-text));
+  outline-offset: -3px;
+  z-index: 2;
+}
+.bar:not(:focus-visible):hover {
   outline: 2px solid var(--_ui-link);
   outline-offset: -2px;
   z-index: 1;

@@ -132,7 +132,7 @@
         }
         <svg aria-hidden="true">
           @for (p of paths(); track p.link) {
-            <path [attr.d]="p.d" />
+            <path [attr.d]="p.d" [class.attention]="p.link.attention" />
           }
         </svg>
         @let snapTime = preview()?.snapTime;
@@ -145,6 +145,7 @@
           <button
             type="button"
             class="bar"
+            aria-keyshortcuts="ArrowUp ArrowDown"
             [attr.data-id]="b.id"
             [attr.aria-pressed]="selection() === null ? null : highlighted().has(b.id)"
             [attr.data-kind]="b.kind"

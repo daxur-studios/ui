@@ -1,4 +1,11 @@
 @let op = info();
+@for (item of handoffs(); track item) {
+  <div class="active">
+    <b>Handling · {{ item.flag }}</b
+    ><span class="alert">Review</span>
+    <p>{{ item.reason }}</p>
+  </div>
+}
 <div [class.active]="lens() === 'Tracking'">
   <b>Tracking</b>
   @if (op.estimate; as times) {

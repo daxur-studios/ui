@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -10,10 +11,22 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { FerryPreview } from './ferry-preview';
+import { ScheduleCompare } from './schedule-compare';
+import { searchable, type ScheduleOption } from './schedule-options';
+import type { Gap } from './rotations';
 import { TimelineAvailability } from '@daxur-studios/ui';
 import { fleet, type Segment } from './data';
 import { assigned, type Pair } from './dispatch';
-import { alternatives, interval, occupiesAircraft, type Assessment, type Draft } from './proposal';
+import {
+  addFerry,
+  alternatives,
+  interval,
+  occupiesAircraft,
+  type Assessment,
+  type Draft,
+} from './proposal';
 import { clock, dateLabel, HOUR } from './time';
 import type { ReviewState, Simulation } from './flight-store';
 
@@ -23,6 +36,7 @@ const SHORTLIST = 3;
 /** A modal side panel protects a flight proposal while leaving its chart context in place. */
 @Component({
   selector: 'demo-move-review',
+  imports: [FerryPreview, ScheduleCompare, NgTemplateOutlet],
   templateUrl: './move-review.html',
   styleUrl: './move-review.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -30,6 +44,46 @@ const SHORTLIST = 3;
 export class MoveReview {
   readonly draft = model.required<Draft>();
   readonly result = input.required<Assessment>();
+  readonly alternate = input.required<Assessment | null>();
+  readonly branch = input.required<'A' | 'B'>();
+  readonly switchPlan = output<void>();
+  readonly shortlist = input.required<ScheduleOption[] | null | undefined>();
+  readonly canReturn = input.required<boolean>();
+  readonly suggest = output<void>();
+  readonly closeSearch = output<void>();
+  readonly previewOption = output<ScheduleOption>();
+  readonly returnToOptions = output<void>();
+  protected readonly canSearch = computed(() => searchable(this.draft(), this.result()));
+  protected readonly showingOptions = computed(
+    () => this.shortlist() !== undefined && !this.invalidTime(),
+  );
+  protected readonly plans = computed(() => {
+    const other = this.alternate();
+    return !other ? null : this.branch() === 'A' ? [this.result(), other] : [other, this.result()];
+  });
+  protected readonly ferryRows = computed(() => {
+    const plan = this.result();
+    return this.draft().ferries.map(({ leg, next }) => {
+      const valid = plan.additions.includes(leg);
+      const choices = valid ? alternatives(plan.dispatch, leg) : [];
+      return { leg, valid, next, choices };
+    });
+  });
+  protected add(gap: Gap) {
+    this.draft.update((d) => addFerry(d, gap));
+  }
+  protected hasFerry(id: string) {
+    return this.draft().ferries.some((f) => f.next === id);
+  }
+  protected remove(id: string) {
+    this.draft.update((d) => ({ ...d, ferries: d.ferries.filter((f) => f.leg.id !== id) }));
+  }
+  protected staff(id: string, crew: Pair) {
+    this.draft.update((d) => ({
+      ...d,
+      ferries: d.ferries.map((f) => (f.leg.id === id ? { ...f, leg: { ...f.leg, crew } } : f)),
+    }));
+  }
   readonly state = input.required<ReviewState>();
   readonly change = input.required<string>();
   readonly canHold = input.required<boolean>();
@@ -45,23 +99,44 @@ export class MoveReview {
   }
   readonly dismiss = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('sheet');
+  private readonly panel = viewChild('panel', { read: ElementRef<HTMLElement> });
   /** Compare one aircraft substitution with the rest of the draft held fixed. */
   protected readonly aircraft = computed(() => {
-    const { schedule, closures, dispatch, edits } = this.result();
+    const { schedule, closures, dispatch, edits, rotations } = this.result();
     const slots = new TimelineAvailability(schedule, closures, occupiesAircraft);
+    const byRow = new Map<string, Segment[]>();
+    if (rotations)
+      for (const bar of schedule) {
+        const row = byRow.get(bar.row) ?? [];
+        row.push(bar);
+        byRow.set(bar.row, row);
+      }
     return edits.map((edit) =>
       edit.action !== 'move'
         ? []
         : fleet.map((row) => {
             const after = { ...edit.after, row: row.id };
             const hit = slots.conflict({ ...edit, after, related: [] });
+            const gap =
+              !hit &&
+              rotations
+                ?.compare(
+                  [...new Set([edit.before.row, after.row])]
+                    .flatMap((id) => byRow.get(id) ?? [])
+                    .filter((b) => b.id !== after.id)
+                    .concat(after),
+                  new Set([after.id]),
+                )
+                .some((i) => i.state !== 'Existing');
             const state = hit
               ? hit.reason === 'unavailable'
                 ? hit.closure.label
                 : 'Occupied'
-              : after.kind === 'leg' && dispatch.check(after, assigned(after)).length
-                ? 'Free · check crew'
-                : 'Slot free';
+              : gap
+                ? 'Route gap'
+                : after.kind === 'leg' && dispatch.check(after, assigned(after)).length
+                  ? 'Free · check crew'
+                  : 'Slot free';
             return { ...row, state };
           }),
     );
@@ -82,6 +157,12 @@ export class MoveReview {
   protected readonly limit = SHORTLIST;
   constructor() {
     afterNextRender(() => this.dialog().nativeElement.showModal());
+    afterRenderEffect(() => {
+      const el = this.panel()?.nativeElement;
+      if (!el) return;
+      el.focus({ preventScroll: true });
+      el.parentElement!.scrollTop = 0;
+    });
   }
   protected retime(value: string) {
     this.invalidTime.set(!value);

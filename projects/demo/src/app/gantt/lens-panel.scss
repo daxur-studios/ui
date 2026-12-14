@@ -59,7 +59,12 @@ svg {
 .issues {
   border: var(--ui-rule);
 }
-.modes + .issues {
+.views {
+  display: flex;
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+}
+.views + .issues {
   margin-left: auto;
 }
 @media (max-width: 680px) {

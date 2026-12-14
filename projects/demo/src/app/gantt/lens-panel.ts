@@ -11,6 +11,11 @@ import { LENSES, STYLES, type Lens, type Style } from './operations';
 export class LensPanel {
   protected readonly lenses = LENSES;
   protected readonly styles = STYLES;
+  readonly locations = model(false);
+  readonly continuity = model(false);
+  readonly handling = model(false);
+  readonly grid = input(false);
+  readonly switchGrid = output<boolean>();
   readonly summary = input(false);
   readonly selectedOnly = input(false);
   readonly lens = input.required<Lens>();

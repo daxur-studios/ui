@@ -9,6 +9,9 @@
       ><b>{{ pair()[seat] }}</b>
     </button>
   }
+  @for (note of dispatch().travelNotes(leg(), pair()); track note) {
+    <small>Estimate only · {{ note }} · Travel unbooked</small>
+  }
 </div>
 <div role="status">
   @for (issue of problems(); track $index) {
@@ -38,7 +41,10 @@
       <span
         ><b>{{ candidate.p.label }}</b>
         <small>{{
-          candidate.reason ?? (pair()[role()] === candidate.p.id ? 'Selected' : 'Available')
+          candidate.reason ??
+            (pair()[role()] === candidate.p.id
+              ? 'Selected'
+              : (candidate.journey?.summary ?? 'Available'))
         }}</small></span
       >
       <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">

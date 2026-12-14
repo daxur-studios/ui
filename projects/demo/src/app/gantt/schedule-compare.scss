@@ -1,0 +1,83 @@
+:host {
+  --ui-axis-height: 12px;
+  --ui-bar-height: 4px;
+  --ui-panel-padding: clamp(6px, 1vw, 12px);
+  display: grid;
+  gap: var(--ui-gap);
+  align-content: start;
+  font-size: var(--ui-small);
+  color: var(--ui-muted);
+  min-width: 0;
+}
+header,
+section,
+.totals,
+.item {
+  display: grid;
+  gap: var(--ui-gap);
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-gap);
+}
+section,
+button {
+  border: var(--ui-rule);
+  background: var(--ui-surface-raised);
+  padding: var(--ui-panel-padding);
+  border-radius: var(--ui-radius);
+}
+button {
+  background: var(--ui-surface);
+  cursor: pointer;
+  font: inherit;
+  min-height: var(--ui-touch);
+}
+.active,
+button:enabled:hover {
+  border-color: var(--ui-accent);
+}
+b,
+button {
+  color: var(--ui-text);
+}
+.active button,
+.active > b {
+  color: var(--ui-accent);
+}
+button:disabled {
+  cursor: default;
+}
+.warning,
+.active > .warning {
+  color: var(--ui-gantt-guide);
+}
+.totals,
+.item {
+  gap: calc(var(--ui-gap) / 2);
+  border-top: var(--ui-rule);
+  padding-top: var(--ui-gap);
+}
+.axis {
+  position: relative;
+  height: var(--ui-axis-height);
+  background: var(--ui-surface);
+  overflow: hidden;
+}
+i {
+  position: absolute;
+  height: var(--ui-bar-height);
+  background: var(--ui-accent);
+  bottom: 0;
+}
+.original {
+  top: 0;
+  background: var(--ui-muted);
+}
+p {
+  margin: 0;
+}

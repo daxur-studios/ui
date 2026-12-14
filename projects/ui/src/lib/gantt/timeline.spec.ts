@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { adjacentBooking } from './navigation';
 import { layoutTimeline, proposeEdit, queryTimeline, type TimelineBar } from './timeline';
 
 /** Test fixtures use integer frames to avoid coupling to a calendar or UTC. */
@@ -62,9 +63,40 @@ describe('Timeline layout', () => {
       'r679-51',
       'r679-52',
     ]);
+    expect(adjacentBooking(result.tracks, window.visible[2], 1, 512, 524)?.id).toBe('r680-51');
     expect(window.firstRow).toBe(678);
     expect(window.lastRow).toBe(679);
     expect(queryTimeline(result.tracks, 0, 2, -100, -20).visible).toEqual([]);
+  });
+  it('walks all stacked lanes in both directions without dropping the last overlap', () => {
+    const stack = Array.from({ length: 1000 }, (_, i) => clip(i, 2000 - i));
+    const { tracks, items } = layoutTimeline([track], stack);
+    const move = (i: number, direction: 1 | -1) =>
+      adjacentBooking(tracks, items.get(String(i))!, direction, 990, 1010);
+    for (let i = 1; i < stack.length; i++) {
+      expect(move(i - 1, 1)).toBe(stack[i]);
+      expect(move(i, -1)).toBe(stack[i - 1]);
+    }
+    expect(move(0, -1)).toBeUndefined();
+    expect(move(stack.length - 1, 1)).toBeUndefined();
+  });
+  it('skips empty and out-of-time rows, retains boundary markers and sees long overlays', () => {
+    const rows = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+      ...track,
+      id,
+      overlap: 'overlay' as const,
+    }));
+    const { tracks, items } = layoutTimeline(rows, [
+      { ...clip(0, 200, 'source'), row: 'a' },
+      { ...clip(5, 10), row: 'c' },
+      { ...clip(20, 40), row: 'c' },
+      { ...clip(20, 20, 'point'), row: 'd' },
+      { ...clip(0, 50, 'long'), row: 'e' },
+      { ...clip(11, 12), row: 'e' },
+    ]);
+    const move = (id: string) => adjacentBooking(tracks, items.get(id)!, 1, 10, 20);
+    expect(move('source')?.id).toBe('point');
+    expect(move('point')?.id).toBe('long');
   });
   it('rejects ambiguous identities, unknown rows and malformed intervals', () => {
     expect(() => layoutTimeline([track, track], [])).toThrow();
