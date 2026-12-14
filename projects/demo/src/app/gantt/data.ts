@@ -3,13 +3,21 @@ import type { TimelineRow, TimelineBar, TimelineLink } from '@daxur-studios/ui';
 /** Preserve app metadata on every proposed edit. */
 export interface Segment extends TimelineBar {
   code: string;
+  /** Empty repositioning leg in this mock schedule. */
+  positioning?: boolean;
+  /** Independent mock departure and arrival estimates in absolute UTC minutes. */
+  report?: { start: number; end: number };
   /** Daily overview counts flag cells that contain selected bookings. */
   hasSelection?: boolean;
   kind: 'leg' | 'standby' | 'service' | 'cue' | 'video' | 'audio';
 }
 export interface Track extends TimelineRow {
   detail: string;
+  group: string;
 }
+
+/** Four fictional flights without customers. */
+const POSITIONING = new Set(['DX 220', 'DX 407', 'DX 503', 'DX 721']);
 
 /** Local examples only. Times in minutes after midnight UTC or integer frames. */
 function segment(
@@ -24,6 +32,7 @@ function segment(
   return {
     row,
     id: code,
+    positioning: POSITIONING.has(code),
     code,
     label,
     start,
@@ -46,7 +55,7 @@ export const fleet: Track[] = [
   ['G-AX08', 'A321 · Bristol'],
   ['G-AX09', 'A320 · Milan'],
   ['G-AX10', 'A319 · Vienna'],
-].map(([label, detail]) => ({ id: label, label, detail }));
+].map(([label, detail]) => ({ id: label, label, detail, group: detail.split(' · ')[0] }));
 /** A small rotation with a crew connection between aircraft and a standby alternative. */
 export const flights = [
   segment('G-AX01', 'DX 104', 'LHR → AMS', 375, 465, 'leg', true),
@@ -95,12 +104,12 @@ export const connections: TimelineLink[] = [
 
 /** A second application of the same viewport. */
 export const tracks: Track[] = [
-  { id: 'V2', label: 'V2', detail: 'Titles' },
-  { id: 'V1', label: 'V1', detail: 'Footage' },
-  { id: 'A1', label: 'A1', detail: 'Voice' },
-  { id: 'A2', label: 'A2', detail: 'Sound bed' },
-  { id: 'FX', label: 'FX', detail: 'Overlays', overlap: 'overlay' },
-  { id: 'M', label: 'Cues', detail: 'Markers' },
+  { id: 'V2', group: 'Picture', label: 'V2', detail: 'Titles' },
+  { id: 'V1', group: 'Picture', label: 'V1', detail: 'Footage' },
+  { id: 'A1', group: 'Audio', label: 'A1', detail: 'Voice' },
+  { id: 'A2', group: 'Audio', label: 'A2', detail: 'Sound bed' },
+  { id: 'FX', group: 'Other', label: 'FX', detail: 'Overlays', overlap: 'overlay' },
+  { id: 'M', group: 'Other', label: 'Cues', detail: 'Markers' },
 ];
 export const clips = [
   segment('V2', 'T01', 'Opening title', 12, 105, 'video'),

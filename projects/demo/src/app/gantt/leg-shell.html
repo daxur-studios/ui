@@ -1,0 +1,25 @@
+@let b = bar();
+@let w = width();
+@if (w >= 52) {
+  <span>
+    <b>{{ w >= (b.positioning ? 128 : 105) ? b.label : b.code }}</b>
+    @if (!b.movable && w >= 145) {
+      <svg viewBox="0 0 16 16" aria-label="Locked">
+        <path d="M5 7V5a3 3 0 0 1 6 0v2M3 7h10v7H3z" />
+      </svg>
+    }
+    @if (b.positioning && w >= 128) {
+      <strong>POS</strong>
+    }
+  </span>
+  @if (w >= 128) {
+    <span
+      >{{ time()(b.start) }} – {{ time()(b.end) }}
+      @if (w >= 156) {
+        <small>{{ b.code }}</small>
+      }
+    </span>
+  } @else if (b.positioning) {
+    <strong>POS</strong>
+  }
+}

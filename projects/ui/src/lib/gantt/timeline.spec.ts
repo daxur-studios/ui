@@ -35,6 +35,17 @@ describe('Timeline layout', () => {
     expect(height).toBe(1);
     expect(queryTimeline(tracks, 0, 1, 42, 44).visible.map((i) => i.bar.id)).toEqual(['0', '42']);
   });
+  it('drops durations touching the viewport but keeps boundary markers', () => {
+    const { tracks } = layoutTimeline(
+      [{ ...track, overlap: 'overlay' }],
+      [clip(-10, 0), clip(0, 0, 'left'), clip(1, 9, 'inside'), clip(10, 10, 'right'), clip(10, 15)],
+    );
+    expect(queryTimeline(tracks, 0, 1, 0, 10).visible.map((i) => i.bar.id)).toEqual([
+      'left',
+      'inside',
+      'right',
+    ]);
+  });
   it('only returns the visible rows and times from a hundred thousand bars', () => {
     const rows = Array.from({ length: 1000 }, (_, i) => ({ ...track, id: 'r' + i }));
     const bars = rows.flatMap((row) =>

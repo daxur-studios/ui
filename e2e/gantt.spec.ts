@@ -800,3 +800,286 @@ test('phone filters navigate virtual rows and reset between flights and frame tr
   await expect(page.locator('.resource b').first()).toHaveText('A1');
   await expect(page.getByLabel('Clear selection')).toHaveCount(0);
 });
+
+test.describe('row organization', () => {
+  const grip = (page: Page, id: string) => page.getByLabel('Reorder ' + id, { exact: true });
+  const names = (page: Page) => page.locator('.resource b');
+  test('drag across a stacked track, cancel, commit, reset and keep bar edits separate', async ({
+    page,
+  }) => {
+    await expect(page.locator('.grip')).toHaveCount(0);
+    await bar(page, 'DX 220').click({ modifiers: ['Control'] });
+    await page.getByLabel('Row order').selectOption('manual');
+    const source = grip(page, 'G-AX02');
+    await drag(page, source, 0, 110);
+    const line = page.locator('.drop i');
+    await expect(line).toBeVisible();
+    expect((await line.boundingBox())!.y).toBeCloseTo(
+      (await grip(page, 'G-AX04').boundingBox())!.y,
+      -1,
+    );
+    await page.keyboard.press('Escape');
+    await page.mouse.up();
+    await expect(names(page).nth(1)).toHaveText('G-AX02');
+    await expect(bar(page, 'DX 220')).toHaveAttribute('aria-pressed', 'true');
+    await drag(page, source, 0, 110);
+    await page.mouse.up();
+    await expect(names(page).nth(2)).toHaveText('G-AX02');
+    await expect(bar(page, 'DX 220')).toHaveAccessibleName(/06:50/);
+    await expect(page.getByRole('button', { name: /Undo/ })).toBeDisabled();
+    await page.getByText('Reset rows').click();
+    await expect(names(page).nth(1)).toHaveText('G-AX02');
+  });
+
+  test('keyboard moves filtered rows and leaves the hidden slots untouched', async ({ page }) => {
+    await page.getByLabel('Row order').selectOption('manual');
+    const search = page.getByLabel('Filter timeline');
+    await search.fill('A320');
+    const source = grip(page, 'G-AX01');
+    await source.click();
+    await expect(source).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(source).toBeFocused();
+    await expect(names(page)).toHaveText(['G-AX03', 'G-AX01', 'G-AX06', 'G-AX09']);
+    await search.fill('');
+    await expect(names(page).nth(1)).toHaveText('G-AX02');
+    await expect(names(page).nth(2)).toHaveText('G-AX01');
+    await page.getByLabel('Row order').selectOption('default');
+    await expect(names(page).first()).toHaveText('G-AX01');
+    await page.getByLabel('Row order').selectOption('manual');
+    await expect(names(page).first()).toHaveText('G-AX03');
+    await source.focus();
+    for (let i = 0; i < 7; i++) {
+      await page.keyboard.press('ArrowDown');
+      await expect(source).toBeFocused();
+    }
+    await expect(page.locator('output')).toContainText('position 10');
+    await expect(source).toBeInViewport();
+  });
+
+  test('collapsed selections stay protected and navigation restores them temporarily', async ({
+    page,
+  }) => {
+    for (const id of ['DX 220', 'DX 105']) await bar(page, id).click({ modifiers: ['Control'] });
+    await page.getByLabel('Row order').selectOption('grouped');
+    await page.getByLabel('Collapse A321').click();
+    await expect(page.getByLabel('Expand A321')).toContainText('✓1');
+    await expect(page.getByLabel('Clear selection')).toContainText('1 hidden');
+    await bar(page, 'DX 105').press('ArrowRight');
+    await expect(page.locator('output')).toContainText('DX 220 · hidden');
+    await page.getByLabel('Next selected').click();
+    await expect(bar(page, 'DX 220').locator('.current')).toBeVisible();
+    await page.getByText('Selected only', { exact: true }).click();
+    await expect(bar(page, 'DX 220')).toHaveCount(0);
+    await page.getByLabel('Collapse A320').click();
+    await page.getByLabel('Collapse A319').click();
+    await expect(names(page)).toHaveCount(0);
+    await expect(page.getByLabel('Add matches')).toBeDisabled();
+    await page.getByText('Expand all').click();
+    await expect(bar(page, 'DX 220')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('grouped clips move within their role and reject other groups', async ({ page }) => {
+    await page.getByRole('button', { name: 'Video', exact: true }).click();
+    await page.getByLabel('Row order').selectOption('grouped');
+    await grip(page, 'V1').press('ArrowDown');
+    await expect(names(page).nth(1)).toHaveText('V1');
+    await drag(page, grip(page, 'V1'), 0, 76);
+    await expect(page.locator('.drop .invalid')).toBeVisible();
+    await page.mouse.up();
+    await expect(names(page).nth(1)).toHaveText('V1');
+    await grip(page, 'V1').press('ArrowUp');
+    await expect(names(page).first()).toHaveText('V1');
+    await page.getByLabel('Collapse Picture').click();
+    await expect(names(page).first()).toHaveText('A1');
+    await expect(bar(page, 'V01')).toHaveCount(0);
+  });
+
+  test('drag scrolls past the virtual source without moving the time window', async ({ page }) => {
+    await page.getByLabel('Row order').selectOption('manual');
+    const side = (await page.locator('.sidebar').boundingBox())!;
+    const vp = page.locator('.viewport');
+    const left = await vp.evaluate((el) => el.scrollLeft);
+    await grip(page, 'G-AX01').hover();
+    await page.mouse.down();
+    await page.mouse.move(side.x + 18, side.y + side.height - 2, { steps: 4 });
+    await expect
+      .poll(() => vp.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+      .toBeLessThan(1);
+    await expect(grip(page, 'G-AX01')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(names(page).last()).toHaveText('G-AX01');
+    expect(await vp.evaluate((el) => el.scrollLeft)).toBe(left);
+  });
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    test('a touch grip drag can be cancelled or dropped on a phone', async ({ page }) => {
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.getByLabel('Row order').selectOption('grouped');
+      const source = grip(page, 'G-AX01');
+      const rect = (await source.boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      for (const type of ['touchCancel', 'touchEnd'] as const) {
+        const point = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: [{ ...point, y: point.y + 80 }],
+        });
+        await expect(page.locator('.drop i')).toBeVisible();
+        // Pause at the target so the emulated flick doesn't consume the next tap.
+        const holdBeforeReleaseMs = 160;
+        if (type === 'touchEnd') await page.waitForTimeout(holdBeforeReleaseMs);
+        await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
+        await expect(names(page).first()).toHaveText(type === 'touchEnd' ? 'G-AX03' : 'G-AX01');
+      }
+      await cdp.detach();
+      await page.getByLabel('Collapse A320').tap();
+      await expect(names(page).first()).toHaveText('G-AX02');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+    });
+  });
+});
+
+test.describe('Flight lenses and named views', () => {
+  const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+  const range = (page: Page, id: string) => page.locator('[data-comparison="' + id + '"]');
+  test('draws three different treatments and keeps a revised estimate independent of edits', async ({
+    page,
+  }) => {
+    const leg = bar(page, 'DX 105'),
+      eta = range(page, 'DX 105');
+    const booking = await leg.boundingBox();
+    await action(page, 'Tracking').click();
+    await expect(leg).toHaveAccessibleName(/08:30 – 10:00.*\+60m.*08:42 – 11:00/);
+    await expect(leg.locator('.bracket')).toBeVisible();
+    await expect(eta.locator('circle')).toBeVisible();
+    await expect(range(page, 'DX 208')).toHaveCount(0);
+    await expect(bar(page, 'DX 208')).toContainText('No report');
+    const bracket = (await eta.boundingBox())!;
+    expect(bracket.x - booking!.x).toBeCloseTo(12 * 1.8, 1);
+    expect(bracket.width).toBeCloseTo(138 * 1.8, 1);
+    await action(page, 'Mini bar').click();
+    await expect(eta.locator('rect')).toHaveCount(2);
+    await action(page, 'Delta').click();
+    await expect(leg.locator('.arrow')).toBeVisible();
+    await expect(eta).toHaveCSS('width', '108px');
+    await action(page, 'Mock DX 105 ETA').click();
+    await expect(eta).toHaveCSS('width', '36px');
+    await expect(leg).toHaveAccessibleName(/\+20m.*10:20/);
+    expect((await leg.boundingBox())!.x).toBe(booking!.x);
+    await leg.press('ArrowRight');
+    await expect(leg).toHaveAccessibleName(/08:35 – 10:05.*\+15m.*10:20/);
+    await expect(eta).toHaveCSS('width', '27px');
+    await page.getByRole('button', { name: /Undo/ }).click();
+    await expect(eta).toHaveCSS('width', '36px');
+    await action(page, 'Late only').click();
+    await expect(bar(page, 'DX 104')).toHaveCount(0);
+    await expect(bar(page, 'DX 208')).toHaveCount(0);
+    await expect(leg).toBeVisible();
+  });
+  test('keeps the delay visible after the booking leaves the plot and hides it on summaries', async ({
+    page,
+  }) => {
+    await action(page, 'Tracking').click();
+    const viewport = page.locator('.viewport');
+    await viewport.evaluate((el) => el.scrollBy(486, 0));
+    await expect(bar(page, 'DX 105')).toHaveCount(0);
+    await expect(range(page, 'DX 105')).toHaveCSS('width', '54px');
+    await page.getByLabel('Time scale').selectOption('week');
+    await expect(page.locator('[data-comparison]')).toHaveCount(0);
+    await action(page, 'Video').click();
+    await expect(action(page, 'Tracking')).toHaveCount(0);
+    await expect(bar(page, 'V01')).toBeVisible();
+  });
+  test('shows actionable details and preserves a hidden selection while reviewing exceptions', async ({
+    page,
+  }) => {
+    const flight = bar(page, 'DX 105');
+    await bar(page, 'DX 104').click({ modifiers: ['Control'] });
+    await action(page, 'Tasks').click();
+    await expect(flight).toContainText('2 open');
+    await expect(flight.locator('.meter i.done')).toHaveCount(2);
+    await expect(bar(page, 'DX 104')).toContainText('All done');
+    await action(page, 'Open only').click();
+    await expect(page.getByLabel('Clear selection')).toContainText('1 hidden');
+    await flight.click();
+    const details = page.getByRole('dialog');
+    await expect(details).toContainText('Load sheet, Dispatch release');
+    await action(page, 'Close').click();
+    await action(page, 'Crew').click();
+    await expect(bar(page, 'DX 104')).toContainText('Cleared');
+    await action(page, 'Flags only').click();
+    await expect(bar(page, 'DX 104')).toHaveCount(0);
+    await expect(flight).toHaveAccessibleName(/Pairing/);
+    await flight.click();
+    await expect(details).toContainText('Pairing restriction');
+    await action(page, 'Close').click();
+    await bar(page, 'DX 220').click();
+    await expect(details).toContainText('Missing A321 qualification');
+    await action(page, 'Close').click();
+    await action(page, 'Selected only').click();
+    await expect(bar(page, 'DX 104')).toHaveAttribute('aria-pressed', 'true');
+  });
+  test('restores layout and lens after reload without saving data or replacing selected IDs', async ({
+    page,
+  }) => {
+    const click = (name: string) => action(page, name).click();
+    await click('Tracking');
+    await click('Delta');
+    await click('Mock DX 105 ETA');
+    await click('Late only');
+    await page.getByLabel('Row order').selectOption('grouped');
+    await page.getByLabel('Reorder G-AX01').press('ArrowDown');
+    await click('Collapse A321');
+    await page.getByLabel('Filter timeline').fill('DX');
+    await click('Zoom out');
+    await click('Saved views');
+    await page.getByLabel('View name').fill('Delays');
+    await click('Save view');
+    await click('Rename Delays');
+    await page.getByLabel('View name').fill('Morning');
+    await click('Rename');
+    await expect(action(page, 'Load Morning')).toBeVisible();
+    // A reload now restores the URL too. Start with a clean address to isolate stored views.
+    await page.goto('/gantt');
+    await bar(page, 'DX 104').click({ modifiers: ['Control'] });
+    await click('Saved views');
+    await click('Load Morning');
+    await expect(page.getByLabel('Filter timeline')).toHaveValue('DX');
+    await expect(page.getByLabel('Row order')).toHaveValue('grouped');
+    await expect(page.locator('.resource b').first()).toHaveText('G-AX06');
+    await expect(action(page, 'Expand A321')).toBeVisible();
+    await expect(action(page, 'Delta')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByLabel('Clear selection')).toContainText('1 hidden');
+    await expect(range(page, 'DX 105')).toHaveCSS('width', '54px');
+    await click('Video');
+    await click('Saved views');
+    await expect(action(page, 'Load Morning')).toHaveCount(0);
+    await click('Close views');
+    await click('Flights');
+    await click('Saved views');
+    await click('Delete Morning');
+    await click('Confirm delete');
+    await expect(action(page, 'Load Morning')).toHaveCount(0);
+  });
+  test('handles tiny markers, phone layout and damaged browser storage', async ({ page }) => {
+    await page.evaluate(() =>
+      localStorage.setItem('airside.views.v1.flights', '[{ "name":"Broken" }]'),
+    );
+    await page.setViewportSize({ width: 320, height: 812 });
+    await action(page, 'Saved views').click();
+    await expect(action(page, 'Load Broken')).toHaveCount(0);
+    await action(page, 'Close views').click();
+    await action(page, 'Tracking').click();
+    await action(page, 'Mock DX 105 ETA').click();
+    await expect(bar(page, 'DX 105')).toHaveAccessibleName(/10:20/);
+    await page.getByLabel('Time scale').selectOption('day');
+    await action(page, 'Tasks').click();
+    await expect(bar(page, 'DX 105').locator('.icon')).toBeVisible();
+    await bar(page, 'DX 105').click();
+    await expect(page.getByRole('dialog')).toContainText('2 / 4 complete');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+});

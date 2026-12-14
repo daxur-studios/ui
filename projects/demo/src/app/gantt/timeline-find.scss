@@ -1,0 +1,98 @@
+:host {
+  font-size: 13px;
+  color: var(--ui-text);
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  background: transparent;
+  min-width: 0;
+}
+button {
+  cursor: pointer;
+  border-radius: var(--ui-radius);
+  min-height: 36px;
+  min-width: 34px;
+  font-size: 18px;
+}
+button:hover:enabled {
+  background: var(--ui-hover);
+}
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.launch {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font: inherit;
+  color: var(--ui-muted);
+  padding: 0 9px;
+}
+svg {
+  width: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+}
+kbd {
+  font: inherit;
+  font-size: 11px;
+  padding: 2px 4px;
+  border: var(--ui-rule);
+  border-radius: 4px;
+}
+section {
+  position: fixed;
+  z-index: 20;
+  inset: 10px max(10px, 5%) auto auto;
+  width: min(510px, 94vw);
+  background: var(--ui-surface);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+  box-shadow: 0 8px 25px color-mix(in srgb, var(--ui-page) 54%, transparent);
+}
+section:focus-within {
+  border-color: var(--ui-accent);
+}
+div,
+label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+div {
+  padding: 6px;
+}
+input[type='search'] {
+  flex: 1;
+  font-size: 15px;
+  background: var(--ui-surface-raised);
+  padding: 9px;
+  border-radius: var(--ui-radius);
+}
+.meta {
+  padding: 5px 12px 10px;
+  color: var(--ui-muted);
+  font-size: 12px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+output {
+  overflow-wrap: anywhere;
+}
+b {
+  color: var(--ui-accent);
+  font-weight: 550;
+}
+@media (max-width: 680px) {
+  kbd {
+    display: none;
+  }
+  section {
+    right: 3vw;
+  }
+}

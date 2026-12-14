@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { projectTimeline } from './view';
+import { groupTimeline, projectTimeline, reorderTimelineRows } from './view';
 import { utcTimelineAxis } from './calendar';
 
 /** One day in UTC milliseconds for checking period boundaries. */
@@ -14,6 +14,31 @@ describe('Timeline projection', () => {
     end: rank + 1,
     active: rank !== 1,
   }));
+  it('retains group controls, first-seen order and original objects across collapse', () => {
+    const byParity = (r: (typeof rows)[number]) => String(r.rank % 2);
+    const view = groupTimeline(rows, bars, byParity, new Set(['0']));
+    expect(view.groups.map((g) => [g.id, g.collapsed])).toEqual([
+      ['0', true],
+      ['1', false],
+    ]);
+    expect(view.groups[0].rows).toEqual([rows[0], rows[2]]);
+    expect(view.rows).toEqual([rows[1], rows[3]]);
+    expect(view.bars).toEqual([bars[1]]);
+    expect(view.bars[0]).toBe(bars[1]);
+    expect(groupTimeline(rows, bars, byParity).rows.map((r) => r.id)).toEqual(['A', 'C', 'B', 'D']);
+    expect(groupTimeline(rows, bars, byParity, new Set(['0', '1'])).rows).toEqual([]);
+  });
+  it('moves in either direction and preserves hidden slots and metadata', () => {
+    const move = { from: 'D', to: 'A' };
+    const sorted = reorderTimelineRows(rows, move, [rows[0], rows[2], rows[3]]);
+    expect(sorted).toEqual([rows[3], rows[1], rows[0], rows[2]]);
+    expect(sorted[0]).toBe(rows[3]);
+    expect(reorderTimelineRows(rows, { from: 'A', to: 'D' })).toEqual([...rows.slice(1), rows[0]]);
+    expect(rows[0].id).toBe('A');
+    expect(reorderTimelineRows(rows, move, rows.slice(1))).toBe(rows);
+    expect(reorderTimelineRows(rows, { from: 'X', to: 'A' })).toBe(rows);
+    expect(reorderTimelineRows(rows, { from: 'B', to: 'B' })).toBe(rows);
+  });
   it('keeps the original objects and permits app-specific filtering and row order', () => {
     const result = projectTimeline(rows, bars, {
       includeBar: (b) => b.active,

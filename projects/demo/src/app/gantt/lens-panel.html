@@ -1,0 +1,63 @@
+<div class="modes" role="group" aria-label="Flight lens">
+  @for (name of lenses; track name) {
+    <button [attr.aria-pressed]="lens() === name" (click)="choose.emit(name)">
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        @switch (name) {
+          @case ('Schedule') {
+            <path d="M2 4h11v4H2zm6 8h10v4H8z" />
+          }
+          @case ('Tracking') {
+            <path d="M1 11h4l3-8 4 14 3-6h4" />
+          }
+          @case ('Tasks') {
+            <path d="m2 5 2 2 4-4m2 3h8M2 13l2 2 4-4m2 3h8" />
+          }
+          @case ('Crew') {
+            <circle cx="7" cy="6" r="3" />
+            <path d="M1 17q0-6 6-6t6 6M13 3q6 3 0 6m1 3q4 0 4 5" />
+          }
+        }
+      </svg>
+      {{ name }}
+    </button>
+  }
+</div>
+@if (lens() === 'Tracking' && !summary()) {
+  <div class="styles" role="group" aria-label="Estimate style">
+    @for (style of styles; track style) {
+      <button [attr.aria-pressed]="style === shape()" (click)="shape.set(style)">
+        <svg viewBox="0 0 24 16" aria-hidden="true">
+          @switch (style) {
+            @case ('Mini bar') {
+              <path d="M1 2h15v5H1zm3 10h19" />
+            }
+            @case ('Bracket') {
+              <path d="M1 7V2h15v5M4 9v5h19V9" />
+            }
+            @case ('Delta') {
+              <path d="M1 2h14l4 4-4 4H1zM15 14h8m-2-2 2 2-2 2" />
+            }
+          }</svg
+        >{{ style }}
+      </button>
+    }
+  </div>
+  <button
+    class="feed"
+    (click)="revised.set(!revised())"
+    [attr.aria-pressed]="revised()"
+    title="Toggle the fictional DX 105 arrival report between 11:00 and 10:20 UTC"
+  >
+    {{ revised() ? 'Reset' : 'Mock' }} DX 105 ETA
+  </button>
+}
+@if (lens() !== 'Schedule') {
+  <button
+    class="issues"
+    [disabled]="selectedOnly()"
+    [attr.aria-pressed]="attention() && !selectedOnly()"
+    (click)="attention.set(!attention())"
+  >
+    {{ lens() === 'Tracking' ? 'Late only' : lens() === 'Crew' ? 'Flags only' : 'Open only' }}
+  </button>
+}

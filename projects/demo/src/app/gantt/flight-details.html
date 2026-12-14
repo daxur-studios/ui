@@ -1,0 +1,33 @@
+@let op = info();
+<div [class.active]="lens() === 'Tracking'">
+  <b>Tracking</b>
+  @if (op.estimate; as times) {
+    <span [class.late]="op.delta! > 0"
+      >{{ time()(times.start) }} – {{ time()(times.end) }} · {{ tracking().text }}</span
+    >
+  } @else {
+    <span>No report</span>
+  }
+</div>
+<div [class.active]="lens() === 'Tasks'">
+  <b>Tasks</b>
+  <span [class.alert]="op.pending.length"
+    >{{ tasks.length - op.pending.length }} / {{ tasks.length }} complete</span
+  >
+  @if (op.pending.length) {
+    <p>Open · {{ op.pending.join(', ') }}</p>
+  }
+</div>
+<div [class.active]="lens() === 'Crew'">
+  <b>Crew</b>
+  @if (op.pairing) {
+    <span class="alert">Pairing restriction</span>
+    <p>Review the pairing and reassign one crew member.</p>
+  } @else if (op.qualification) {
+    <span class="alert">Missing {{ op.type }} qualification</span>
+    <p>Assign a crew member rated for this aircraft.</p>
+  } @else {
+    <span>Cleared</span>
+  }
+</div>
+<small>Simulated reports · UTC</small>

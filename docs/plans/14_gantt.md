@@ -21,4 +21,13 @@ Give apps control of the data, time unit, appearance, validation and persistence
 - [x] Make occupied slots and resource or global closures optional. Explain the blocking bar or period before a drop and reject invalid group moves and keyboard edits atomically.
 - [x] Filter and order rows, keep selected IDs, navigate through selections and validate against hidden bookings.
 - [x] Show UTC days, weeks and months, shade time outside working hours and open days from compact summaries.
-
+- [x] Collapse groups and reorder visible rows by pointer, touch or keyboard without losing hidden selections, assignments or filtered positions.
+- [x] Display optional, independently indexed comparison ranges without affecting the schedule. Compare three SVG options on simulated flight updates.
+- [x] Review open tasks and crew alerts, filter exceptions and recall named browser views independently of selections and edits.
+- [x] Reserve colour for operational meaning. Tie Latch corners to real handles and preserve the positioning label across lenses.
+- [x] Demonstrate independent, read-only crew activities, whole-duty rails and week-long standby with windowed loading.
+- [x] Jump by resource, search result and UTC date, reset both axes and restore the view from an address.
+- [x] Check large stacked layouts against a direct scan and exercise the paged roster.
+- [x] Page remote activities with bounded caching and search unloaded dates and rows from the keyboard.
+- [x] Measure sustained two-axis scrolling, retained memory and distant activity search on the 5,000-person sample roster in the production build.
+- [ ] Profile the occasional slow frames during rapid week-view pans and check longer sessions with remote activity data.

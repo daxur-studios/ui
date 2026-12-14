@@ -1,0 +1,74 @@
+@let s = state();
+@let w = width();
+@let leg = bar();
+<span class="ticket" [class]="s.tone" [class.bracket]="bracket()" [class.arrow]="arrow()">
+  <svg
+    class="shell"
+    [attr.viewBox]="'0 0 ' + w + ' 52'"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+  >
+    <path [attr.d]="path()" />
+    @if (!bracket() && !arrow() && w >= 40) {
+      <path class="rim" d="M1 11V40L11 50h9" />
+    }
+  </svg>
+  @if (w >= 52) {
+    <span class="route">
+      <b>{{ w >= (leg.positioning ? 128 : 99) ? leg.label : leg.code.replace(' ', '') }}</b>
+      @if (leg.positioning && w >= 99) {
+        <small>POS</small>
+      } @else if (w >= 148) {
+        <small>{{ leg.code }}</small>
+      }
+    </span>
+  }
+  <span class="state">
+    <svg class="icon" viewBox="0 0 20 20" aria-hidden="true">
+      @switch (s.icon) {
+        @case ('check') {
+          <path d="m3 10 5 5 9-10" />
+        }
+        @case ('late') {
+          <circle cx="10" cy="10" r="8" />
+          <path d="M10 5v5l4 2" />
+        }
+        @case ('early') {
+          <path d="M16 14 5 5m0 9V5h9" />
+        }
+        @case ('empty') {
+          <path d="M4 10h12" />
+        }
+        @case ('pair') {
+          <circle cx="6" cy="6" r="3" />
+          <path d="M1 17v-2q0-4 5-4t5 4v2M12 3q6 3 0 6m2 3q4 0 4 5" />
+        }
+        @case ('badge') {
+          <path d="M3 2h14v8q0 4-7 8-7-4-7-8ZM10 5v4m0 3v.5" />
+        }
+        @default {
+          <path d="M10 2 1 17h18ZM10 8v3m0 3v.3" />
+        }
+      }
+    </svg>
+    @if (w >= 104 || (w >= 84 && s.text.length <= 8) || (w >= 64 && s.text.length <= 5)) {
+      <strong>{{ s.text }}</strong>
+    } @else if (w >= 52 && s.tone === 'alert') {
+      <strong>!</strong>
+    }
+    @if (lens() === 'Tracking' && w >= 128 && info().estimate; as estimate) {
+      <span>
+        @if (w >= 160 && info().delta !== 0) {
+          <small>{{ time()(leg.end) }} → </small>
+        }
+        {{ time()(estimate.end) }}</span
+      >
+    } @else if (lens() === 'Tasks' && w >= 118) {
+      <span class="meter">
+        @for (task of tasks; track task) {
+          <i [class.done]="!info().pending.includes(task)"></i>
+        }
+      </span>
+    }
+  </span>
+</span>

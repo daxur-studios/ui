@@ -29,9 +29,26 @@
         @for (track of tracks(); track track.row.id) {
           <div
             class="label"
+            [class.sortable]="reorderable()"
+            [class.lifted]="rowDrop()?.row?.id === track.row.id"
             [style.top.px]="rowTop(track.first)"
             [style.height.px]="track.lanes.length * laneHeight()"
           >
+            @if (reorderable()) {
+              <button
+                #grip
+                class="grip"
+                type="button"
+                [attr.data-row]="track.row.id"
+                [attr.aria-label]="'Reorder ' + track.row.label"
+                aria-keyshortcuts="ArrowUp ArrowDown"
+                title="Drag or use the up and down arrows"
+                (pointerdown)="beginRow($event, track.row)"
+                (keydown)="rowKey($event, track.row)"
+              >
+                <i aria-hidden="true"></i>
+              </button>
+            }
             @if (rowTemplate(); as tpl) {
               <ng-container
                 [ngTemplateOutlet]="tpl"
@@ -43,6 +60,14 @@
           </div>
         }
       </div>
+      @if (rowDrop(); as drop) {
+        <div class="drop" [style.top.px]="header">
+          @if (drop.line != null) {
+            <i [style.top.px]="drop.line"></i>
+          }
+          <span [class.invalid]="!drop.move" [style.top.px]="drop.y">{{ drop.row.label }}</span>
+        </div>
+      }
       <div
         class="axis"
         [class.tiered]="!!axis()"
@@ -116,6 +141,7 @@
         }
         @for (item of barsInView(); track item.bar.id) {
           @let b = item.bar;
+          @let trim = !!b.resizable && item.width >= handleWidth && b.end > b.start;
           <button
             type="button"
             class="bar"
@@ -139,12 +165,18 @@
             @if (barTemplate(); as tpl) {
               <ng-container
                 [ngTemplateOutlet]="tpl"
-                [ngTemplateOutletContext]="{ $implicit: b, width: item.width, preview: false }"
+                [ngTemplateOutletContext]="{
+                  $implicit: b,
+                  width: item.width,
+                  preview: false,
+                  trimStart: trim && item.left,
+                  trimEnd: trim && item.right,
+                }"
               />
             } @else {
               {{ b.label }}
             }
-            @if (b.resizable && item.width >= handleWidth && b.end > b.start) {
+            @if (trim) {
               @if (item.left) {
                 <i data-edge="start"></i>
               }
@@ -153,6 +185,23 @@
               }
             }
           </button>
+        }
+        @for (c of comparisons(); track c.context.$implicit.id) {
+          <div
+            class="comparison"
+            aria-hidden="true"
+            [attr.data-comparison]="c.context.$implicit.id"
+            [style.left.px]="c.x"
+            [style.top.px]="c.y"
+            [style.width.px]="c.context.width"
+            [style.height.px]="c.context.height"
+          >
+            @if (comparisonTemplate(); as tpl) {
+              <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="c.context" />
+            } @else {
+              <i></i>
+            }
+          </div>
         }
         @if (marqueeBox(); as box) {
           <div
@@ -182,7 +231,13 @@
                 @if (barTemplate(); as tpl) {
                   <ng-container
                     [ngTemplateOutlet]="tpl"
-                    [ngTemplateOutletContext]="{ $implicit: g.bar, width: g.width, preview: true }"
+                    [ngTemplateOutletContext]="{
+                      $implicit: g.bar,
+                      width: g.width,
+                      preview: true,
+                      trimStart: false,
+                      trimEnd: false,
+                    }"
                   />
                 } @else {
                   {{ g.bar.label }}

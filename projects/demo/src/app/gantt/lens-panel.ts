@@ -1,0 +1,21 @@
+import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { LENSES, STYLES, type Lens, type Style } from './operations';
+
+/** Change how the same bookings are inspected without rewriting the schedule. */
+@Component({
+  selector: 'demo-lens-panel',
+  templateUrl: './lens-panel.html',
+  styleUrl: './lens-panel.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class LensPanel {
+  protected readonly lenses = LENSES;
+  protected readonly styles = STYLES;
+  readonly summary = input(false);
+  readonly selectedOnly = input(false);
+  readonly lens = input.required<Lens>();
+  readonly choose = output<Lens>();
+  readonly shape = model.required<Style>();
+  readonly attention = model.required<boolean>();
+  readonly revised = model.required<boolean>();
+}

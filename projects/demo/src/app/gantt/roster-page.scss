@@ -1,0 +1,353 @@
+:host {
+  display: block;
+  width: min(90%, 1540px);
+  margin: auto;
+  padding-block: clamp(22px, 4.7vh, 64px);
+}
+* {
+  box-sizing: border-box;
+}
+header,
+.tools,
+.group,
+.filter,
+label,
+.legend,
+footer,
+.legend span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+footer {
+  justify-content: space-between;
+}
+header,
+.tools,
+.filter,
+.legend,
+footer {
+  flex-wrap: wrap;
+}
+small {
+  color: var(--ui-accent);
+  font-size: 11px;
+  letter-spacing: 1.8px;
+  font-weight: 650;
+}
+h1 {
+  font-size: clamp(26px, 3vw, 38px);
+  font-weight: 550;
+  letter-spacing: -0.045em;
+  margin: 5px 0 0;
+  line-height: 1.1;
+}
+button,
+input {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: inherit;
+  min-height: 38px;
+  min-width: 0;
+}
+button {
+  font-weight: 550;
+  padding-inline: 12px;
+  cursor: pointer;
+  border-radius: var(--ui-radius);
+}
+button:hover:enabled {
+  background: var(--ui-hover);
+}
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.group,
+.home,
+section,
+dialog {
+  background: var(--ui-surface);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+}
+.group,
+.tools {
+  font-size: 13px;
+}
+.group {
+  gap: 0;
+}
+.group button[aria-label] {
+  font-size: 20px;
+}
+section {
+  overflow: hidden;
+  margin-block: 24px 14px;
+  border-radius: 12px;
+}
+.filter,
+.legend {
+  color: var(--ui-muted);
+  font-size: 13px;
+  padding: 12px var(--ui-space);
+}
+.filter {
+  border-bottom: var(--ui-rule);
+}
+.filter button {
+  background: var(--ui-surface-raised);
+  color: var(--ui-accent);
+}
+.filter span {
+  margin-left: auto;
+}
+label {
+  flex: auto;
+  max-width: 460px;
+  border-radius: var(--ui-radius);
+  padding-inline: 12px;
+  background: var(--ui-surface-raised);
+}
+label:focus-within {
+  outline: 2px solid var(--ui-accent);
+}
+svg {
+  width: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+input {
+  width: 100%;
+  outline: none;
+  color: var(--ui-text);
+}
+input::placeholder {
+  color: var(--ui-muted);
+}
+ui-gantt {
+  --ui-gantt-height: clamp(340px, calc(100dvh - 375px), 920px);
+  --ui-gantt-fill: transparent;
+  --ui-gantt-padding: var(--ui-space);
+  --ui-gantt-border: none;
+  --ui-gantt-radius: 4px;
+  --ui-gantt-link: var(--ui-text);
+}
+.member,
+.activity {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+}
+.member b {
+  font-weight: 600;
+  font-size: 14px;
+}
+.member span,
+footer {
+  font-size: 12px;
+  color: var(--ui-muted);
+}
+.member i {
+  font-style: normal;
+}
+.match b {
+  color: var(--ui-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.flight,
+.duty {
+  --ui-tone: var(--ui-sky);
+}
+.position {
+  --ui-tone: var(--ui-purple);
+}
+.ready {
+  --ui-tone: var(--ui-accent);
+}
+.taxi,
+.bracket {
+  --ui-tone: var(--ui-muted);
+}
+.standby {
+  --ui-tone: var(--ui-gold);
+}
+.activity {
+  height: 100%;
+  margin-inline: 1px;
+  border-radius: inherit;
+  overflow: hidden;
+  font-size: 11px;
+  padding-inline: min(10px, 8%);
+  color: var(--ui-tone);
+  background: color-mix(in srgb, currentColor 12%, var(--ui-surface));
+  border: 1px solid color-mix(in srgb, currentColor 42%, transparent);
+}
+.activity.located {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: -2px;
+}
+.activity b {
+  font-weight: 600;
+  font-size: 13px;
+}
+.activity:is(.taxi, .ready, .duty) {
+  text-align: center;
+  padding-inline: 1px;
+}
+.activity:is(.taxi, .ready) b {
+  font-size: 12px;
+}
+.activity.flight b,
+.activity.position b {
+  color: var(--ui-text);
+}
+.activity.standby,
+.activity.taxi {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    transparent 0 6px,
+    color-mix(in srgb, currentColor 7%, transparent) 6px 8px
+  );
+}
+.activity.standby {
+  padding-inline: min(16px, 6%);
+  border-style: dashed;
+}
+.activity.position {
+  background-image: linear-gradient(
+    125deg,
+    transparent 6px,
+    color-mix(in srgb, currentColor 24%, transparent) 6px 11px,
+    transparent 11px
+  );
+}
+.line,
+.bracket::before {
+  display: block;
+  height: 6px;
+  border-bottom: 1px solid var(--ui-muted);
+}
+.left,
+.bracket::before {
+  border-left: 1px solid var(--ui-muted);
+}
+.right,
+.bracket::before {
+  border-right: 1px solid var(--ui-muted);
+}
+.legend {
+  border-top: var(--ui-rule);
+  gap: 20px;
+  min-height: 52px;
+  font-size: 12px;
+}
+.legend span {
+  gap: 6px;
+}
+.legend span::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+}
+.legend span:not(.bracket)::before {
+  background: var(--ui-tone);
+  border-radius: 2px;
+}
+.legend .bracket::before {
+  width: 20px;
+  height: 5px;
+}
+dialog {
+  width: min(92%, 360px);
+  padding: 24px;
+  color: inherit;
+}
+dialog::backdrop {
+  background: var(--ui-hover);
+  backdrop-filter: blur(4px);
+}
+dialog button {
+  width: 100%;
+  margin-top: 6px;
+  background: var(--ui-surface-raised);
+}
+@media (max-width: 680px) {
+  :host {
+    width: 96%;
+    padding-block: 12px;
+    --ui-space: 9px;
+  }
+  header,
+  .tools,
+  footer {
+    gap: 5px;
+  }
+  .tools {
+    width: 100%;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  button {
+    padding-inline: 6px;
+  }
+  .group button[aria-label] {
+    padding-inline: 8px;
+  }
+  section {
+    margin-block: 10px;
+  }
+  label {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .filter,
+  .legend {
+    gap: 8px;
+    padding-block: 8px;
+    font-size: 12px;
+  }
+  .filter span,
+  .member i {
+    display: none;
+  }
+  .member b {
+    font-size: 12px;
+  }
+  .member {
+    min-width: 0;
+  }
+  .member b {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  output {
+    margin-right: auto;
+  }
+}
+
+input.day {
+  width: 122px;
+  font-weight: 550;
+  color: var(--ui-text);
+}
+@media (max-width: 420px) {
+  .tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tools .group {
+    justify-content: space-between;
+  }
+  .tools .group:has(.day) {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .tools .group:has(.day) button {
+    min-width: 40px;
+  }
+}

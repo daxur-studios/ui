@@ -92,11 +92,41 @@ In the flight example turn on **Check slots** below the timeline. Try dragging D
 - After link validation, each proposed destination is checked against closures, stationary bookings and the other destinations. Source slots are vacated together. The first conflict prevents the entire edit. The host's `canEdit` runs only if those checks pass. Inspect `conflict.movingId` and `conflict.id` on `previewChange` or `blocked` when the reason is `'collision'` (other bar ID) or `'unavailable'` (closure ID and `conflict.closure`). The highlighted intersection runs from `conflict.start` to `conflict.end` in the caller's time units.
 - For headless use, cache `new TimelineAvailability(bars, maintenance, rule)` and call `.conflict(proposal)` after successful link planning. Query `.closures(row, start, end)` for each visible row and once with `undefined` for global spans. Replace the index when the data or rule changes. Only loaded bookings and closures are checked. Include the dates of offscreen destinations and revalidate on the server before saving.
 
+### Loading and searching outside the viewport
+
+`TimelinePages` holds the active pages and a chosen number of recently visited pages. Keep row identities stable. Map the chart's `windowChange` to a list of aligned resource and time blocks with a margin for scrolling. Supply a transport that accepts an AbortSignal. Each page must contain every interval intersecting the block, including long bars that started earlier. Use the same ID and data on both sides of a boundary.
+
+```ts
+const pages = new TimelinePages({
+  key: (tile: Tile) => JSON.stringify(tile),
+  load: (tile: Tile, signal: AbortSignal) => api.bookings(tile, signal),
+}, 16);
+pages.show(tilesFor(window)); // replace the working set, including any pinned edits
+// Bind [bars]="pages.bars()" and show pages.loading() and pages.failed().size.
+```
+
+Keys include filters, sort, resolution and dataset identity. Repeated keys reuse pending or cached work. `retry()` refetches just the failed pages. Call `clear()` on disposal or to invalidate the cache before requesting fresh data. Keep unsaved edits and selected items in the host. Validate proposed changes against the full schedule on the server. Missing data is never proof of availability.
+
+`TimelineFinder` locates a lightweight hit before the bar is loaded. Pass an async `(query, signal) => Promise<TimelineHit | null>`. The query carries text, an anchor time, direction (1 or -1) and an optional opaque cursor. Keep the anchor fixed for next and previous. Order ties deterministically. Change the text or anchor to restart. Use `status()` for feedback and call `reset()` on dismissal. Late responses are discarded.
+
+```ts
+const finder = new TimelineFinder((q, signal) => api.find(q, signal));
+const hit = await finder.find(text, anchor, 1);
+if (hit) {
+  start.set(hit.start);
+  chart.revealRow(hit.row); // brings the target block into windowChange
+}
+```
+
+Once rendered, `chart.reveal(hit.id)` can centre a loaded item. Keep keyboard focus in Find for repeat navigation. The demo binds Ctrl/Cmd+F on the Gantt route only. Flights and Video retain their local edits. In Crewing, try `C5000 DX 614` from 1 January 2027. Its next matching activity is on 3 January. The normal crew filter below the heading still searches a single date.
+
+The crew example uses a simulated directory of 5,000 rows. The default source computes sample activities locally. For an API-backed host, `?view=crew&source=http` uses same-origin JSON POSTs to `/api/gantt/crew/page` (first inclusive, last exclusive, from and to inclusive day indices, overview flag, returns Activity[]) and `/api/gantt/crew/find` (TimelineQuery, returns TimelineHit or null). These endpoints are supplied by the host. See `e2e/global-find.spec.ts` for mock handlers. Use the same resource ordering and authorisation for both requests.
+
 ### Filtering, ordering and selection navigation
 
-The example lets you add DX 220, search for DX 502 and add that too. **Add** includes matches overlapping the displayed time window across all rows, including locked bars and rows below the fold. **Selected first** keeps other rows in view. **Selected only** temporarily suspends the search. The arrows step through IDs in selection order and reveal the chosen bar, switching to selected only if a filter hides members. Clearing the selection restores the search. Changing examples clears it.
+The example lets you add DX 220, search for DX 502 and add that too. **Add** includes matches overlapping the displayed time window across expanded rows, including locked bars and rows below the fold. **Selected first** keeps other rows in view. **Selected only** temporarily suspends the search. The arrows step through IDs in selection order and reveal the chosen bar, switching to selected only if a filter hides members. Clearing the selection restores the search. Changing examples clears it.
 
-Keep search fields and order controls in the application. Use `projectTimeline` inside a computed signal when source data or criteria change. It preserves the original row and bar objects. For manual ordering supply a comparator based on your saved row positions.
+Keep search fields and order controls in the application. Use `projectTimeline` inside a computed signal when source data or criteria change. It preserves the original row and bar objects. For manual ordering, feed it your current row order and omit the comparator.
 
 ```ts
 readonly display = computed(() => projectTimeline(this.rows(), this.bookings(), {
@@ -115,6 +145,76 @@ readonly display = computed(() => projectTimeline(this.rows(), this.bookings(), 
 - All four options are optional. Use `includeRow` to omit entire rows. Empty rows remain available as drop targets unless hidden. Layout, edge snapping, marquee selection, window indices and relative row moves use displayed rows and bars.
 - Supply the full loaded array as `editScope` and keep links and closures intact. Without this input only displayed bars are known. Ripple can shift hidden followers and hidden bookings can still reject edits. If the selection itself contains a filtered bar, the group move is blocked with reason `filtered` and the hidden ID. A selected bar that is simply scrolled out of view can still move.
 - Call `UiGantt.reveal(id)` after rendering the new display list to centre the loaded bar horizontally and scroll to its lane. It leaves selection and keyboard focus alone. It returns false for excluded or unknown IDs, an unmeasured viewport or an active drag. Keep selected pages loaded until deselection.
+- Use `UiGantt.revealRow(id, 'start')` to restore the top resource after measuring the viewport, or omit the second argument to centre the row. This works before its bars have loaded. It returns false during a gesture, before measurement or for a missing resource. Combine it with `start` to jump by time and resource. The browser clamps at the first and last rows.
+
+### Collapsible groups and manual order
+
+On `/gantt`, choose **Manual order** to drag whole rows by the sidebar grips. Use **Group by type** for aircraft or **Group tracks** for video to keep moves within each group. The group buttons show matching row counts. Green ticks count selected bars. **Selected only** temporarily opens the relevant groups. **Reset rows** clears the local order and opens everything. The demo also resets on reload or switching examples.
+
+```ts
+// rows is a writable signal with the full current order. Each row has a group key.
+readonly collapsed = signal<ReadonlySet<string>>(new Set());
+readonly display = computed(() => {
+  const matches = projectTimeline(this.rows(), this.bookings(), {
+    includeBar: (bar, row) => this.matches(bar, row),
+    hideEmpty: true,
+  });
+  return groupTimeline(matches.rows, matches.bars, row => row.group, this.collapsed());
+});
+readonly keys = computed(() => new Map(this.rows().map(row => [row.id, row.group])));
+readonly sameGroup = ({ from, to }: TimelineRowMove) => this.keys().get(from) === this.keys().get(to);
+moveRow(move: TimelineRowMove) {
+  const group = this.display().groups.find(g => g.id === this.keys().get(move.from));
+  if (group && !group.collapsed)
+    this.rows.update(rows => reorderTimelineRows(rows, move, group.rows));
+}
+```
+
+```html
+<ui-gantt [rows]="display().rows" [bars]="display().bars" [editScope]="bookings()"
+  [reorderable]="true" [canReorder]="sameGroup" (rowMove)="moveRow($event)" />
+```
+
+- Render your own controls from `display().groups`. Replace the collapsed set to toggle keys. Groups follow first appearance and keep all matching members in `group.rows` while collapsed. Only expanded resources become timeline rows or drop targets.
+- Grips are opt-in. Drag or use the up and down arrow keys on a focused grip. Escape cancels a drag. The host receives one `{ from, to }` request with stable row IDs, independent of bar edits. Keep the full edit scope, links and closures when hiding rows.
+- `reorderTimelineRows` moves the source to the target position in the **source** order. Its optional third argument restricts which slots participate. Omit it to move across the entire list. Pass the displayed rows for a filtered flat list or the displayed group's members for a grouped list. Save the new order in the app if it should persist. Style the grips and insertion line with `--ui-gantt-grip-width`, `--ui-gantt-grip-gap`, `--ui-gantt-lift-opacity` and `--ui-gantt-drop`.
+
+### Comparing a booking against an estimate
+
+Use `comparison` to return a second time range per displayed item, in the same time units as the schedule. Return `undefined` for a missing estimate. The library paints a thin line in the bottom margin of the lane. Use `--ui-gantt-comparison` for the default colour or supply a `comparisonTemplate` for custom HTML or SVG.
+
+```ts
+readonly estimate = (leg: Leg) => this.reports().get(leg.id);
+readonly describe = (leg: Leg) => {
+  const next = this.estimate(leg);
+  return next ? 'Estimated arrival ' + this.clock(next.end) : 'No report';
+};
+```
+
+```html
+<ui-gantt [rows]="rows()" [bars]="flights()" [comparison]="estimate"
+  [describeBar]="describe" [comparisonTemplate]="mark" />
+<ng-template #mark let-leg let-end="end" let-width="width" let-right="right">
+  <svg width="100%" height="100%" aria-hidden="true">
+    <path [attr.d]="'M0 4H' + width" stroke="currentColor" />
+    @if (right) {
+      <circle [attr.cx]="width - 2" cy="4" r="2" fill="currentColor" />
+    }
+  </svg>
+</ng-template>
+```
+
+- Supply finite, ascending `start` and `end` values. Equal endpoints produce a point. The template receives the booking as its implicit value, absolute comparison times, visible pixel `width` and `height`, and `left` and `right` flags for visible endpoints. Use `describeBar` to append meaningful text to the tooltip and accessible name even at small widths.
+- `indexComparisons` builds a second interval index on changes to layout or estimates. Scrolling queries only visible lanes and times. An estimate can remain visible after its booking scrolls away. Keep the parent booking loaded while its estimate is needed. Filtering the booking removes both. Overlapping estimates share the same 12 px gutter, so dense overlaps can become very thin.
+- The mark is decorative. All pointer, keyboard, selection, snapping and availability behaviour uses the original schedule. A forecast crossing into the next flight is visible but does not reject a drop. Set business rules separately in the host.
+
+### Flight lenses and saved views
+
+In **Flights → Tracking**, compare DX 105 on the first row. Its plan runs from 08:30 to 10:00 UTC. The sample estimate runs from 08:42 to 11:00. **Bracket** pairs an upper scheduled edge with a lower estimate. **Mini bar** shows the whole estimate beneath a cut-corner ticket. **Delta** shows just the change in arrival, with an arrow pointing towards the new time. **Mock DX 105 ETA** toggles the original day's estimate between 11:00 and 10:20. The original report stays fixed when you edit a booking. Hours and days show individual flights. Weeks and months summarise matches.
+
+**Tasks** shows open items with a count and checklist. **Crew** marks sample pairing and aircraft qualification issues. **Late only**, **Open only** and **Flags only** combine with search. **Selected only** temporarily bypasses those filters. Click a flight for text details. These are fictional examples of statuses from another system. The demo neither assesses medical fitness nor enforces crew rules.
+
+Use **Views** in the top bar to save, load, rename or delete a named setup in this browser. Flights and video have separate lists. Saved settings include search, lens, estimate style, exception filter, order, folds, left edge, scale and zoom. Missing row IDs are ignored and new rows follow the saved rows. The current selection, temporary selection-only display, theme, validation choices, edits and simulated report updates are excluded. Reloading starts with the default schedule until you load a view.
 
 ### Calendar rulers
 
@@ -133,6 +233,6 @@ The demo keeps hour and day views editable. Weeks and months show one count per 
 - Row and bar IDs are unique within each collection. Set `overlap: 'overlay'` on a row to superimpose its contents. Otherwise simultaneous intervals stack. An end can touch another start. Equal endpoints make a point marker. Use `guides` for background ranges and vertical rules, and `links` for end-to-start arrows. A guide needs a label and start, with an optional end.
 - Use immutable arrays for updates. Provide `canEdit` to reject a proposal during preview and on drop. Unloaded link targets are skipped when drawing. The app defines conflict policy and undo. `activate` returns the clicked bar for a dialog or inspector. `previewChange` emits a proposed edit or null when finished. Drag a bar between tracks or use either edge to trim. Escape cancels a drag. Left and Right move a focused bar one step. Hold Alt for the start or Shift for the end. On a narrow bar use keyboard trimming or zoom until handles appear at 42 px.
 - `scale` is pixels per unit. `[(start)]` tracks the left edge. The ruler coarsens crowded ticks, and `formatTime` formats labels. Use `windowChange` for paging. Its first and last row indices are inclusive. Retain the row list, request a margin beyond the reported time span and include intervals crossing either boundary. The demo creates sample days locally and caches edits by ID.
-- Template inputs `barTemplate` and `rowTemplate` receive the original object. Bar templates also get visible `width` and a `preview` flag. Supply non-interactive contents inside the existing button. Keep useful labels on each bar for accessible names even when the template is empty. Tiny events have a minimum visual width of 14 px, so adjacent short events may overlap visually. Time values stay unchanged.
+- Template inputs `barTemplate` and `rowTemplate` receive the original object. Bar templates also get visible `width`, a `preview` flag and the booleans `trimStart` and `trimEnd`. The latter follow the actual pointer handles. Draw end grips only when their flag is true. Cropped ends, previews, locked bars and narrow bars have no grips. Supply non-interactive contents inside the existing button. Keep useful labels on each bar for accessible names even when the template is empty. Tiny events have a minimum visual width of 14 px, so adjacent short events may overlap visually. Time values stay unchanged.
 - Set `laneHeight`, `sidebarWidth` and `sidebarTitle` to fit the layout. Set `--ui-gantt-height` or size the component directly. Override `--ui-gantt-grid`, `--ui-gantt-fill`, `--ui-gantt-border`, `--ui-gantt-ink`, `--ui-gantt-link`, `--ui-gantt-guide`, `--ui-gantt-range`, `--ui-gantt-preview` and `--ui-gantt-invalid` to match your palette.
 - For a different renderer import `layoutTimeline(rows, bars)`, `queryTimeline(layout.tracks, firstLane, pastLastLane, start, end)` and `proposeEdit(bar, action, delta, step, row)` directly. The layout groups and sorts the loaded data, then reuses the earliest ending lane with a min-heap. Vertical and horizontal queries use binary searches. Large overlay groups can still scan many clips if one long clip spans the entire query. Replacing an input array rebuilds the loaded layout. Keep remote data windowed.

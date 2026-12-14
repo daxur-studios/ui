@@ -1,0 +1,85 @@
+<div class="filters">
+  <label class="search">
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" />
+      <path d="m12 12 6 6" />
+    </svg>
+    <input
+      type="search"
+      aria-label="Filter timeline"
+      (keydown.enter)="find.emit(1)"
+      (keydown.shift.enter)="find.emit(-1)"
+      [value]="onlySelected() ? '' : search()"
+      (input)="filter.emit($any($event.target).value)"
+      [placeholder]="
+        compact()
+          ? onlySelected()
+            ? 'Selected'
+            : 'Search'
+          : onlySelected()
+            ? 'Showing selected · type to search'
+            : video()
+              ? 'Track, title or clip'
+              : 'Aircraft, route or code'
+      "
+    />
+  </label>
+  @if (search().trim() && !onlySelected()) {
+    <div class="find">
+      <button aria-label="Previous match" (click)="find.emit(-1)">‹</button>
+      <button aria-label="Next match" (click)="find.emit(1)">Find ›</button>
+    </div>
+  }
+  <select aria-label="Row order" [value]="order()" (change)="sort.emit($any($event.target).value)">
+    <option value="default">Original order</option>
+    <option value="manual">Manual order</option>
+    <option value="grouped">{{ video() ? 'Group tracks' : 'Group by type' }}</option>
+    <option value="selected">Selected first</option>
+    <option value="reverse">Name Z–A</option>
+    <option value="detail">{{ video() ? 'By role' : 'By aircraft type' }}</option>
+  </select>
+  @if (!video()) {
+    <input
+      class="jump"
+      aria-label="Go to date"
+      type="date"
+      [value]="calendarDate(start())"
+      (change)="start.set(onDate(start(), $any($event.target).value))"
+    />
+    <select
+      class="calendar"
+      aria-label="Time scale"
+      [value]="period()"
+      (change)="setPeriod.emit($any($event.target).value)"
+    >
+      <option value="hours">Hours</option>
+      <option value="day">Days</option>
+      <option value="week">Weeks</option>
+      <option value="month">Months</option>
+    </select>
+  }
+  <div class="pick">
+    @if (!onlySelected() && !overview()) {
+      <button
+        [disabled]="!matches()"
+        (click)="addMatches.emit()"
+        aria-label="Add matches"
+        title="Add matches across expanded rows in this time window, including locked items"
+      >
+        + Add {{ matches() }}
+      </button>
+    }
+    <button
+      [disabled]="!count()"
+      [attr.aria-pressed]="onlySelected()"
+      (click)="toggleOnly.emit()"
+      title="See the whole selection across filters"
+    >
+      Selected only
+    </button>
+    @if (count()) {
+      <button aria-label="Previous selected" (click)="visit.emit(-1)">‹</button>
+      <button aria-label="Next selected" (click)="visit.emit(1)">›</button>
+    }
+  </div>
+</div>

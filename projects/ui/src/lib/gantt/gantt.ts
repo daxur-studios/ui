@@ -1,3 +1,6 @@
+import { TimelineDirectory } from './packing';
+import { indexComparisons, type TimelineComparison } from './comparison';
+import type { TimelineRowMove } from './view';
 import type { TimelineAxis } from './calendar';
 import { TimelineAvailability, type TimelineClosure, type TimelineCollision } from './availability';
 import { EdgeScroll, edgeSpeed, marqueeIds, type Marquee } from './gesture';
@@ -13,6 +16,8 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
+  viewChildren,
   input,
   model,
   output,
@@ -21,7 +26,6 @@ import {
   viewChild,
 } from '@angular/core';
 import {
-  layoutTimeline,
   lowerBound,
   proposeEdit,
   queryTimeline,
@@ -57,6 +61,18 @@ export interface GanttBarContext<T extends TimelineBar> {
   $implicit: T;
   width: number;
   preview: boolean;
+  /** True only for real, visible endpoints with an active pointer trim region. */
+  trimStart: boolean;
+  trimEnd: boolean;
+}
+
+/** Clipped comparison geometry. The implicit value is the scheduled item. */
+export interface GanttComparisonContext<T extends TimelineBar> extends TimelineComparison {
+  $implicit: T;
+  width: number;
+  height: number;
+  left: boolean;
+  right: boolean;
 }
 
 interface PointerOrigin {
@@ -67,6 +83,12 @@ interface PointerOrigin {
   top: number;
   moved: boolean;
   pointer: PointerEvent;
+}
+
+interface RowDrag extends PointerOrigin {
+  action: 'reorder';
+  row: TimelineRow;
+  rows: readonly TimelineRow[];
 }
 
 interface BoxDrag extends PointerOrigin {
@@ -129,7 +151,17 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   readonly sidebarWidth = input<number>(METRICS.gutter);
   readonly sidebarTitle = input('Tracks');
   readonly formatTime = input<(time: number) => string>(numericLabel);
+  /** Additional text for the native tooltip and accessible name, including compact content. */
+  readonly describeBar = input<(bar: T) => string>();
+  /** Optional second interval per item, such as a forecast or baseline. */
+  readonly comparison = input<(bar: T) => TimelineComparison | undefined>();
+  readonly comparisonTemplate = input<TemplateRef<GanttComparisonContext<T>>>();
   readonly barTemplate = input<TemplateRef<GanttBarContext<T>>>();
+  /** Show sidebar grips and emit requests. The host owns the resulting row order. */
+  readonly reorderable = input(false);
+  /** Restrict moves to valid destinations, for instance rows of the same group. */
+  readonly canReorder = input<(move: TimelineRowMove) => boolean>(() => true);
+  readonly rowMove = output<TimelineRowMove>();
   readonly rowTemplate = input<TemplateRef<{ $implicit: TimelineRow }>>();
   /** Overlap validation is independent of stack or overlay rendering. */
   readonly collision = input<TimelineCollision<T>>('allow');
@@ -148,7 +180,15 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   private readonly top = signal(0);
   private previous = SCROLL_CENTRE;
   private readonly plot = viewChild.required<ElementRef<HTMLElement>>('plot');
-  private drag?: Drag<T> | BoxDrag;
+  private drag?: Drag<T> | BoxDrag | RowDrag;
+  private readonly injector = inject(Injector);
+  private readonly grips = viewChildren<ElementRef<HTMLButtonElement>>('grip');
+  protected readonly rowDrop = signal<{
+    row: TimelineRow;
+    y: number;
+    line?: number;
+    move?: TimelineRowMove;
+  } | null>(null);
   protected readonly marquee = signal<Marquee | null>(null);
   protected readonly highlighted = computed(() => {
     const box = this.marquee();
@@ -201,7 +241,8 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   private groupIds(bar: T, action: TimelineEdit['action']) {
     return action === 'move' && this.selected().has(bar.id) ? this.selection()! : [bar.id];
   }
-  private readonly rowIndex = computed(() => new Map(this.rows().map((row, i) => [row.id, i])));
+  private readonly directory = computed(() => new TimelineDirectory<T>(this.rows()));
+  private readonly rowIndex = computed(() => this.directory().index);
   private translate(from: string, to: string) {
     const rows = this.rows();
     const index = this.rowIndex();
@@ -214,7 +255,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   protected readonly width = computed(() => Math.max(0, this.size().width - this.sidebarWidth()));
   protected readonly height = computed(() => Math.max(0, this.size().height - this.header));
   protected readonly scrollWidth = SCROLL_CENTRE * 2;
-  protected readonly layout = computed(() => layoutTimeline(this.rows(), this.bars()));
+  protected readonly layout = computed(() => this.directory().layout(this.bars()));
   private readonly unit = computed(() =>
     this.scale() > 0 && Number.isFinite(this.scale()) ? this.scale() : 1,
   );
@@ -231,6 +272,31 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   protected readonly barsInView = computed(() =>
     this.range().visible.map(({ bar, lane }) => ({ ...this.box(bar, lane), lane })),
   );
+  private readonly comparisonIndex = computed(() => {
+    const compare = this.comparison();
+    return compare && indexComparisons(this.layout(), compare);
+  });
+  protected readonly comparisons = computed(() => {
+    const query = this.comparisonIndex();
+    if (!query) return [];
+    const low = this.top() / this.laneHeight();
+    const high = (this.top() + this.height()) / this.laneHeight();
+    return query(low, high, this.start(), this.end()).map((item) => {
+      const { x, width } = this.span(item);
+      const height = METRICS.inset / item.count;
+      const y = this.rowTop(item.lane + 1) - METRICS.inset + height * item.slice;
+      const context: GanttComparisonContext<T> = {
+        $implicit: item.bar,
+        start: item.start,
+        end: item.end,
+        height,
+        width: Math.max(1, width),
+        left: item.start >= this.start(),
+        right: item.end <= this.end(),
+      };
+      return { x, y, context };
+    });
+  });
   private readonly ruler = computed(() => this.axis()?.(this.start(), this.end(), this.unit()));
   private span(interval: { start: number; end: number }) {
     const x = Math.max(0, this.x(interval.start));
@@ -333,9 +399,10 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     }
     return paths;
   });
-  private readonly byRow = computed(
-    () => new Map(this.layout().tracks.map((track) => [track.row.id, track])),
-  );
+  private trackFor(id: string) {
+    const index = this.rowIndex().get(id);
+    return index === undefined ? undefined : this.layout().tracks[index];
+  }
   protected readonly sources = computed(() => {
     const proposal = this.preview();
     return new Set(
@@ -365,7 +432,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   private ghost(change: TimelineEdit<T>) {
     const { before, after, action } = change;
     const origin = this.layout().items.get(before.id);
-    const track = this.byRow().get(after.row);
+    const track = this.trackFor(after.row);
     if (!origin || !track) return null;
     const lane = before.row === after.row ? origin.lane : track.first;
     if (
@@ -432,6 +499,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       right = this.x(bar.end);
     const x = Math.max(0, left);
     const width = Math.min(this.width(), right) - x;
+    const description = this.describeBar()?.(bar);
     return {
       bar,
       x: Math.max(
@@ -443,8 +511,25 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       height: this.laneHeight() - 2 * METRICS.inset,
       left: left >= 0,
       right: right <= this.width(),
-      label: bar.label + ' · ' + this.formatTime()(bar.start) + ' – ' + this.formatTime()(bar.end),
+      label:
+        bar.label +
+        ' · ' +
+        this.formatTime()(bar.start) +
+        ' – ' +
+        this.formatTime()(bar.end) +
+        (description ? ' · ' + description : ''),
     };
+  }
+
+  /** Locate a resource even if its bookings have not loaded. Keep the time axis unchanged. */
+  revealRow(id: string, align: 'start' | 'center' = 'center'): boolean {
+    const track = this.trackFor(id);
+    if (!track || this.drag || !this.height()) return false;
+    const spare = Math.max(0, this.height() - track.lanes.length * this.laneHeight());
+    this.scrollport().nativeElement.scrollTop =
+      track.first * this.laneHeight() - (align === 'center' ? spare / 2 : 0);
+    this.scroll();
+    return true;
   }
 
   /** Centre a loaded, displayed bar in both dimensions without changing selection or focus. */
@@ -480,6 +565,50 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
       moved: false,
       pointer: event,
     };
+  }
+
+  protected beginRow(event: PointerEvent, row: TimelineRow) {
+    if (event.button !== 0 || !event.isPrimary || this.drag) return;
+    const el = this.scrollport().nativeElement;
+    el.setPointerCapture(event.pointerId);
+    (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+    event.preventDefault();
+    this.drag = { ...this.origin(event), action: 'reorder', row, rows: this.rows() };
+  }
+
+  private rowRequest(from: string, to?: string) {
+    if (!this.reorderable() || to === undefined || from === to) return;
+    const move = { from, to };
+    return this.canReorder()(move) ? move : undefined;
+  }
+
+  /** Maintain focus even when the destination was outside the virtual window. */
+  protected rowKey(event: KeyboardEvent, row: TimelineRow) {
+    if (this.drag || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowUp' ? -1 : 1;
+    const target = this.rows()[this.rowIndex().get(row.id)! + step];
+    const move = this.rowRequest(row.id, target?.id);
+    if (!move) return;
+    this.rowMove.emit(move);
+    const focus = () =>
+      this.grips()
+        .find((ref) => ref.nativeElement.dataset['row'] === row.id)
+        ?.nativeElement.focus({ preventScroll: true });
+    afterNextRender(
+      () => {
+        const track = this.trackFor(row.id);
+        if (!track) return;
+        const y = this.y(track.first) + ((track.lanes.length - 1) * this.laneHeight()) / 2;
+        const margin = Math.min(this.laneHeight() / 2, this.height() / 2);
+        const delta = y - Math.min(this.height() - margin, Math.max(margin, y));
+        if (!delta) return focus();
+        this.scrollport().nativeElement.scrollTop += delta;
+        this.scroll();
+        afterNextRender(focus, { injector: this.injector });
+      },
+      { injector: this.injector },
+    );
   }
 
   protected beginBox(event: PointerEvent) {
@@ -542,7 +671,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     this.updateDrag(drag);
   }
 
-  private updateDrag(drag: Drag<T> | BoxDrag) {
+  private updateDrag(drag: Drag<T> | BoxDrag | RowDrag) {
     const event = drag.pointer;
     const rect = this.plot().nativeElement.getBoundingClientRect();
     const x = Math.max(0, Math.min(this.width(), event.clientX - rect.left));
@@ -551,12 +680,26 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     const top = this.top() + y;
     if (this.autoScroll()) {
       const vy =
-        drag.action === 'move' || drag.action === 'select' ? edgeSpeed(y, this.height()) : 0;
+        drag.action === 'move' || drag.action === 'select' || drag.action === 'reorder'
+          ? edgeSpeed(y, this.height())
+          : 0;
       const limit = this.layout().height * this.laneHeight() - this.height();
       const canPan = vy < 0 ? this.top() > 0 : this.top() < limit;
-      this.pan.update(edgeSpeed(x, this.width()), canPan ? vy : 0);
+      this.pan.update(drag.action === 'reorder' ? 0 : edgeSpeed(x, this.width()), canPan ? vy : 0);
     } else this.pan.stop();
 
+    if (drag.action === 'reorder') {
+      const tracks = this.layout().tracks;
+      // At the bottom edge the pointer can sit exactly one pixel past the final track.
+      const hit = this.top() + Math.min(y, Math.max(0, this.height() - 1));
+      const index = lowerBound(tracks, (t) => (t.first + t.lanes.length) * this.laneHeight() > hit);
+      const target = tracks[index];
+      const move = this.rowRequest(drag.row.id, target?.row.id);
+      const below = index > this.rowIndex().get(drag.row.id)!;
+      const line = move ? this.rowTop(target.first + (below ? target.lanes.length : 0)) : undefined;
+      this.rowDrop.set({ row: drag.row, y, line, move });
+      return;
+    }
     if (drag.action === 'select') {
       const start = Math.min(time, drag.time);
       const end = Math.max(time, drag.time);
@@ -621,6 +764,13 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
   protected finish(event: PointerEvent) {
     if (this.drag?.id !== event.pointerId) return;
     this.move(event);
+    const row = this.rowDrop()?.move;
+    if (row && this.drag.action === 'reorder') {
+      const rows = this.rows();
+      const original = this.drag.rows;
+      if (original.length === rows.length && original.every((r, i) => r.id === rows[i].id))
+        this.rowMove.emit(row);
+    }
     const change = this.preview();
     if (this.marquee()) this.selection.set([...this.highlighted()]);
     if (change) this.commit(change);
@@ -634,6 +784,7 @@ export class UiGantt<T extends TimelineBar = TimelineBar> {
     if (!this.drag || (event && this.drag.id !== event.pointerId)) return;
     const id = this.drag.id;
     this.drag = undefined;
+    this.rowDrop.set(null);
     this.pan.stop();
     const el = this.scrollport().nativeElement;
     if (el.hasPointerCapture(id)) el.releasePointerCapture(id);

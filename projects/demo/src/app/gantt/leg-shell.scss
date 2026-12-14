@@ -1,0 +1,74 @@
+:host {
+  --ui-leg: var(--ui-sky);
+  position: relative;
+  display: grid;
+  box-sizing: border-box;
+  align-content: center;
+  gap: 3px;
+  height: 100%;
+  padding-inline: min(12px, 10%);
+  color: var(--ui-leg);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, currentColor 14%, var(--ui-surface)),
+    color-mix(in srgb, currentColor 7%, var(--ui-surface))
+  );
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: inherit;
+  overflow: hidden;
+  font-size: 11px;
+}
+:host(.positioning) {
+  --ui-leg: var(--ui-purple);
+  background:
+    linear-gradient(
+      125deg,
+      transparent 11px,
+      color-mix(in srgb, currentColor 26%, transparent) 11px 17px,
+      transparent 17px
+    ),
+    color-mix(in srgb, currentColor 9%, var(--ui-surface));
+}
+:host(.left)::before,
+:host(.right)::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  width: min(16px, 20%);
+  background:
+    linear-gradient(currentColor, currentColor) top / 100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) bottom / 100% 2px no-repeat;
+}
+:host(.left)::before {
+  left: 0;
+  border-left: 2px solid;
+  border-radius: var(--ui-radius) 0 0 var(--ui-radius);
+}
+:host(.right)::after {
+  right: 0;
+  border-right: 2px solid;
+  border-radius: 0 var(--ui-radius) var(--ui-radius) 0;
+}
+span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+}
+b {
+  color: var(--ui-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+strong,
+small {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  font-weight: 650;
+}
+svg {
+  width: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}

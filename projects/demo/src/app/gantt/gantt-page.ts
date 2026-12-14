@@ -1,3 +1,7 @@
+import { TimelineFind } from './timeline-find';
+import { matchesSegment, seekSegment } from './find-segment';
+import type { TimelineLookup, TimelineHit } from '@daxur-studios/ui';
+import { TimelineFilters } from './timeline-filters';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -15,36 +19,40 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
   UiGantt,
+  groupTimeline,
+  reorderTimelineRows,
+  type TimelineRowMove,
   projectTimeline,
   utcTimelineAxis,
   type TimelineProposal,
   type TimelineWindow,
 } from '@daxur-studios/ui';
-import { clips, connections, cuts, fleet, flights, tracks, type Segment } from './data';
+import { SavedViews, type ViewState } from './saved-views';
+import { FlightDetails } from './flight-details';
+import { RosterPage } from './roster-page';
+import { ViewUrl } from './view-url';
+import { LegShell } from './leg-shell';
+import { FlightBar } from './flight-bar';
+import { Estimate } from './estimate';
+import { LensPanel } from './lens-panel';
+import {
+  LENSES,
+  STYLES,
+  operations,
+  status,
+  comparison,
+  report,
+  type Lens,
+  type Style,
+} from './operations';
+import { clips, connections, cuts, fleet, flights, tracks, type Track, type Segment } from './data';
 
-/** Time formats stay in the application so the library can handle media frames too. */
-const HOUR = 60;
-/** Repeat the clock on either side of midnight. */
-const DAY = 24 * HOUR;
+import { HOUR, DAY, EPOCH, MINUTE_MS, pad, clock, dateLabel } from './time';
 /** Pan by a full week on the weekly ruler. */
 const WEEK = 7 * DAY;
-/** Keep this sample anchored to its published schedule, independent of device timezone. */
-const EPOCH = Date.UTC(2026, 11, 13);
-/** Map the planner's minute units to UTC timestamps. */
-const MINUTE_MS = 60_000;
 /** Fit multiple dates on desktop while preserving tappable day counts. */
 const DAY_WIDTH = { day: 560, week: 132, month: 36 };
 type Period = 'hours' | keyof typeof DAY_WIDTH;
-/** Share the date formatter across hundreds of summary cells. */
-const shortDate = new Intl.DateTimeFormat('en-GB', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-function dateLabel(value: number) {
-  return shortDate.format(EPOCH + value * MINUTE_MS);
-}
 /** Frame rate of the editing example. */
 const FPS = 25;
 /** Initial 06:00 UTC left edge. */
@@ -59,14 +67,6 @@ const INITIAL = 2;
 const SIDEBAR = 160;
 /** Leave visual context on both sides of a zoomed selection. */
 const FOCUS_FRACTION = 0.8;
-/** Consistent two-digit clocks. */
-function pad(value: number) {
-  return String(value).padStart(2, '0');
-}
-function clock(value: number) {
-  const minutes = ((Math.round(value) % DAY) + DAY) % DAY;
-  return pad(Math.floor(minutes / HOUR)) + ':' + pad(minutes % HOUR);
-}
 function frames(value: number) {
   return (
     (value < 0 ? '−' : '') +
@@ -109,6 +109,7 @@ function flightPage(day: number) {
     bars: flights.map((b) => ({
       ...b,
       id: key(b.id),
+      report: report(b, day * DAY),
       start: b.start + day * DAY,
       end: b.end + day * DAY,
     })),
@@ -119,7 +120,19 @@ function flightPage(day: number) {
 /** Local, editable examples. Reloading restores the sample data. */
 @Component({
   selector: 'demo-gantt',
-  imports: [RouterLink, UiGantt],
+  imports: [
+    RouterLink,
+    UiGantt,
+    RosterPage,
+    TimelineFilters,
+    TimelineFind,
+    LegShell,
+    FlightBar,
+    Estimate,
+    LensPanel,
+    FlightDetails,
+    SavedViews,
+  ],
   templateUrl: './gantt-page.html',
   styleUrl: './gantt-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -147,11 +160,103 @@ export class GanttPage {
   protected readonly zoom = signal(INITIAL);
   private readonly chart = viewChild.required<UiGantt<Segment>>(UiGantt);
   private readonly injector = inject(Injector);
+  protected readonly lens = signal<Lens>('Schedule');
+  protected readonly shape = signal<Style>('Bracket');
+  protected readonly revised = signal(false);
+  protected readonly attention = signal(false);
+  protected readonly activeLens = computed<Lens>(() => (this.video() ? 'Schedule' : this.lens()));
+  protected readonly operational = computed(
+    () => this.activeLens() !== 'Schedule' && !this.overview(),
+  );
+  protected readonly tracking = computed(() => this.operational() && this.lens() === 'Tracking');
+  protected readonly comparison = computed(() => {
+    if (!this.tracking()) return undefined;
+    const revised = this.revised(),
+      shape = this.shape();
+    return (bar: Segment) => comparison(bar, operations(bar, revised), shape);
+  });
+  protected readonly info = (bar: Segment) => operations(bar, this.revised());
+  protected readonly describeBar = (bar: Segment) => {
+    if (bar.kind !== 'leg' || this.overview()) return '';
+    const type = bar.positioning ? 'Positioning' : 'Customer';
+    if (!this.operational()) return bar.code + ' · ' + type + (bar.movable ? '' : ' · Locked');
+    const info = this.info(bar);
+    const state = status(this.lens(), info);
+    const estimate = this.tracking() && info.estimate;
+    return (
+      bar.code +
+      ' · ' +
+      type +
+      ' · ' +
+      (this.lens() === 'Crew' && info.qualification
+        ? 'Missing ' + info.type + ' qualification'
+        : state.text) +
+      (estimate ? ' · Estimated ' + clock(estimate.start) + ' – ' + clock(estimate.end) : '')
+    );
+  };
+  protected chooseLens(lens: Lens) {
+    if (this.overview() && lens !== 'Schedule') this.setPeriod('hours');
+    if (lens === this.lens()) return;
+    this.lens.set(lens);
+    this.attention.set(false);
+    this.notice.set('');
+  }
   protected readonly search = signal('');
   protected readonly order = signal('default');
+  protected readonly grouped = computed(() => this.order() === 'grouped');
+  protected readonly manual = computed(() => this.grouped() || this.order() === 'manual');
+  private readonly custom = signal<readonly Track[] | null>(null);
+  protected readonly collapsed = signal<ReadonlySet<string>>(new Set());
+  private readonly groupIds = computed(
+    () => new Map(this.rows().map((row) => [row.id, row.group])),
+  );
+  protected readonly canReorder = ({ from, to }: TimelineRowMove) =>
+    !this.grouped() || this.groupIds().get(from) === this.groupIds().get(to);
+  protected moveRow(move: TimelineRowMove) {
+    if (!this.manual() || !this.canReorder(move)) return;
+    const candidates = this.view().rows.filter((row) =>
+      this.canReorder({ from: move.from, to: row.id }),
+    );
+    const next = reorderTimelineRows(this.custom() ?? this.rows(), move, candidates);
+    this.custom.set(next);
+    this.notice.set(
+      move.from +
+        ' moved to position ' +
+        (this.view().rows.findIndex((row) => row.id === move.from) + 1),
+    );
+  }
+  protected toggleGroup(id: string) {
+    const next = new Set(this.collapsed());
+    if (!next.delete(id)) next.add(id);
+    this.collapsed.set(next);
+    this.notice.set('');
+  }
+  protected resetRows() {
+    this.custom.set(null);
+    this.expandAll();
+  }
+  protected expandAll() {
+    this.collapsed.set(new Set());
+    this.notice.set('');
+  }
   protected readonly only = signal(false);
   protected readonly onlySelected = computed(() => this.only() && !!this.count());
   protected readonly cursor = signal<string | null>(null);
+  private readonly finder = viewChild(TimelineFind);
+  private readonly extra = signal<string | null>(null);
+  protected readonly lookup: TimelineLookup = async (q) =>
+    seekSegment(q, this.video(), this.changes());
+  /** Include the single result even when hidden by the current filter. */
+  protected jump(hit: TimelineHit) {
+    this.period.set('hours');
+    this.zoom.set(INITIAL);
+    this.extra.set(hit.id);
+    const group = this.groupIds().get(hit.row);
+    if (group && this.collapsed().has(group)) this.toggleGroup(group);
+    this.cursor.set(hit.id);
+    this.start.set(hit.start);
+    this.reveal(hit.id);
+  }
   private readonly cursorIndex = computed(
     () => this.selection()?.indexOf(this.cursor() ?? '') ?? -1,
   );
@@ -175,35 +280,61 @@ export class GanttPage {
   });
   private readonly chosen = computed(() => new Set(this.selection()));
   /** A selected-only view temporarily overrides the search, which is restored on exit. */
-  protected readonly view = computed(() => {
-    const rows = this.rows(),
+  private readonly filtered = computed(() => {
+    const rows = this.manual() ? (this.custom() ?? this.rows()) : this.rows(),
       bars = this.bars();
     const query = this.search().toLowerCase().replace(/\s/g, '');
     const only = this.onlySelected();
     const order = this.order();
-    if (!only && !query && order === 'default') return { rows, bars };
+    const attention = this.attention() && this.activeLens() !== 'Schedule';
+    if (!attention && !only && !query && (order === 'default' || this.manual()))
+      return { rows, bars };
     const ids = only ? this.chosen() : null;
     const priority =
       order === 'selected'
         ? new Set(bars.filter((b) => this.chosen().has(b.id)).map((b) => b.row))
         : null;
     return projectTimeline(rows, bars, {
-      includeBar: (bar, row) =>
-        ids
-          ? ids.has(bar.id)
-          : !query ||
-            [row.label, row.detail, bar.code, bar.label, bar.kind].some((value) =>
-              value.toLowerCase().replace(/\s/g, '').includes(query),
-            ),
-      hideEmpty: only || !!query,
+      includeBar: (bar, row) => {
+        if (bar.id === this.extra()) return true;
+        if (ids) return ids.has(bar.id);
+        if (attention) {
+          if (bar.kind !== 'leg') return false;
+          const tone = status(this.lens(), this.info(bar)).tone;
+          if (tone !== 'alert' && tone !== 'late') return false;
+        }
+        return !query || matchesSegment(bar, row, query);
+      },
+      hideEmpty: attention || only || !!query,
       compareRows: priority
         ? (a, b) => Number(priority.has(b.id)) - Number(priority.has(a.id))
-        : order === 'default'
+        : order === 'default' || this.manual()
           ? undefined
           : order === 'reverse'
             ? (a, b) => b.label.localeCompare(a.label)
             : (a, b) => a.detail.localeCompare(b.detail),
     });
+  });
+  /** Selected only temporarily opens all matches. Restore the folded groups on exit. */
+  protected readonly view = computed(() => {
+    const { rows, bars } = this.filtered();
+    if (!this.grouped()) return { rows, bars, groups: [] };
+    return groupTimeline(
+      rows,
+      bars,
+      (row) => row.group,
+      this.onlySelected() ? undefined : this.collapsed(),
+    );
+  });
+  protected readonly pickedByGroup = computed(() => {
+    const counts = new Map<string, number>();
+    if (this.count())
+      for (const bar of this.filtered().bars) {
+        if (!this.chosen().has(bar.id)) continue;
+        const key = this.groupIds().get(bar.row)!;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+      }
+    return counts;
   });
   protected readonly hidden = computed(() => {
     if (!this.count() || this.view().bars === this.bars()) return 0;
@@ -235,6 +366,7 @@ export class GanttPage {
     this.notice.set('');
   }
   protected filter(value: string) {
+    this.extra.set(null);
     this.cursor.set(null);
     this.search.set(value);
     this.only.set(false);
@@ -341,6 +473,8 @@ export class GanttPage {
   private readonly days = computed(() => {
     const days = new Set<number>();
     for (let d = this.firstDay() - 1; d <= this.lastDay() + 1; d++) days.add(d);
+    const target = this.extra();
+    if (target && !this.video()) days.add(sourceDay(target));
     const drag = this.draggingDay();
     if (drag !== null) days.add(drag);
     for (const id of this.selection() ?? []) days.add(sourceDay(id));
@@ -439,7 +573,10 @@ export class GanttPage {
         );
       }
       const reason = {
-        filtered: 'hidden by filter · show selected first',
+        filtered:
+          this.grouped() && this.collapsed().size
+            ? 'hidden · choose Selected only'
+            : 'hidden by filter · show selected first',
         locked: 'locked',
         missing: 'not loaded',
         order: 'connection conflict',
@@ -456,17 +593,156 @@ export class GanttPage {
       (snapTime === undefined ? '' : ' · Aligned ' + this.time()(snapTime));
     return after.code + ' · ' + this.time()(after.start) + ' – ' + this.time()(after.end) + extra;
   }
+  protected readonly viewState = computed<ViewState>(() => ({
+    search: this.search(),
+    order: this.order(),
+    rows: (this.custom() ?? []).map((row) => row.id),
+    collapsed: [...this.collapsed()],
+    start: this.start(),
+    period: this.period(),
+    zoom: this.zoom(),
+    lens: this.activeLens(),
+    shape: this.shape(),
+    attention: this.attention(),
+  }));
+  protected restoreView(state: ViewState) {
+    this.filter(state.search);
+    this.order.set(state.order);
+    const rank = new Map(state.rows.map((id, i) => [id, i]));
+    const position = (row: Track) => rank.get(row.id) ?? state.rows.length;
+    this.custom.set(rank.size ? [...this.rows()].sort((a, b) => position(a) - position(b)) : null);
+    this.collapsed.set(new Set(state.collapsed));
+    this.period.set(state.period);
+    this.zoom.set(state.zoom);
+    this.start.set(state.start);
+    this.lens.set(state.lens);
+    this.shape.set(state.shape);
+    this.attention.set(state.attention && state.lens !== 'Schedule');
+  }
+  protected updateReport(value: boolean) {
+    this.revised.set(value);
+    this.notice.set('DX 105 · Mock ETA ' + (value ? '10:20' : '11:00') + ' UTC');
+    if (this.compact() && !this.overview()) this.reveal('DX 105');
+  }
+  private readonly url = new ViewUrl();
+  protected readonly crewing = signal(this.url.mode === 'crew');
+  constructor() {
+    const url = this.url;
+    const video = url.mode === 'video';
+    this.light.set(url.query.get('theme') === 'light');
+    if (!this.crewing()) {
+      this.video.set(video);
+      const groups = new Set(this.rows().map((row) => row.group));
+      this.restoreView({
+        search: url.search,
+        start: url.number('t', video ? 0 : MORNING),
+        zoom: url.number('z', INITIAL, this.max, 0),
+        period: video
+          ? 'hours'
+          : url.choice('period', ['hours', 'day', 'week', 'month'] as const, 'hours'),
+        lens: video ? 'Schedule' : url.choice('lens', LENSES, 'Schedule'),
+        shape: url.choice('shape', STYLES, 'Bracket'),
+        attention: url.query.get('issues') === '1',
+        order: url.choice(
+          'order',
+          ['default', 'manual', 'grouped', 'reverse', 'detail'] as const,
+          'default',
+        ),
+        rows: (url.query.get('rows') ?? '')
+          .split(',')
+          .filter((id) => this.rows().some((row) => row.id === id)),
+        collapsed: (url.query.get('fold') ?? '').split(',').filter((id) => groups.has(id)),
+      });
+      this.cursor.set(url.query.get('focus'));
+      this.pendingRow = url.row;
+    }
+    url.sync(() => {
+      if (this.crewing()) return null;
+      const view = this.current();
+      if (!view) return null;
+      const state = this.viewState();
+      return {
+        view: this.video() ? 'video' : undefined,
+        t: Math.round(state.start),
+        z: state.zoom,
+        row: this.view().rows[view.firstRow]?.id,
+        q: state.search,
+        focus: this.cursor() ?? undefined,
+        order: state.order === 'selected' || state.order === 'default' ? undefined : state.order,
+        rows: this.manual() ? state.rows.join(',') : undefined,
+        fold: this.grouped() ? state.collapsed.join(',') : undefined,
+        lens: state.lens === 'Schedule' ? undefined : state.lens,
+        shape: this.tracking() ? state.shape : undefined,
+        issues: state.attention ? 1 : undefined,
+        period: state.period === 'hours' ? undefined : state.period,
+        theme: this.light() ? 'light' : undefined,
+      };
+    });
+  }
+  private pendingRow: string | null = null;
+  protected windowChanged(view: TimelineWindow) {
+    this.current.set(view);
+    if (this.pendingRow) {
+      const row = this.pendingRow;
+      this.pendingRow = null;
+      afterNextRender(() => this.chart()?.revealRow(row, 'start'), { injector: this.injector });
+    }
+  }
+  /** Find actual displayed bookings on this UTC date, independent of selection. */
+  protected find(direction: number) {
+    const day = Math.floor(this.start() / DAY);
+    const results = this.view()
+      .bars.filter((b) => this.video() || Math.floor(b.start / DAY) === day)
+      .sort((a, b) => a.start - b.start || a.id.localeCompare(b.id));
+    if (!results.length) {
+      this.notice.set('No matches on this date');
+      return;
+    }
+    const index = results.findIndex((b) => b.id === this.cursor());
+    const target =
+      index < 0
+        ? direction > 0
+          ? 0
+          : results.length - 1
+        : (index + results.length + direction) % results.length;
+    const hit = results[target];
+    if (this.period() !== 'hours') {
+      this.period.set('hours');
+      this.zoom.set(INITIAL);
+    }
+    this.cursor.set(hit.id);
+    this.notice.set(target + 1 + ' / ' + results.length + ' · ' + hit.code);
+    this.reveal(hit.id);
+  }
+  protected endFind() {
+    if (this.extra() && this.cursor() === this.extra()) this.cursor.set(null);
+    this.extra.set(null);
+  }
+  protected goToCrew() {
+    this.finder()?.close();
+    this.crewing.set(true);
+  }
   protected changeExample(video: boolean) {
+    this.finder()?.close();
+    this.endFind();
+    this.crewing.set(false);
     if (this.video() === video) return;
     this.clearGroup();
     this.filter('');
     this.order.set('default');
+    this.resetRows();
+    this.chooseLens('Schedule');
     this.video.set(video);
     this.history.set([]);
     this.notice.set('');
     this.resetView();
   }
   protected resetView() {
+    const first = this.view().rows[0];
+    if (first)
+      afterNextRender(() => this.chart()?.revealRow(first.id, 'start'), {
+        injector: this.injector,
+      });
     this.period.set('hours');
     this.start.set(this.video() ? 0 : MORNING);
     this.zoom.set(INITIAL);

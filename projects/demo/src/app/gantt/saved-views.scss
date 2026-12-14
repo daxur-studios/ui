@@ -1,0 +1,108 @@
+:host {
+  margin-left: auto;
+}
+button,
+form,
+.preset,
+header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: var(--ui-radius);
+  padding: 0 8px;
+  min-height: 36px;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:hover:enabled {
+  background: var(--ui-hover);
+}
+.open,
+small,
+p {
+  color: var(--ui-muted);
+}
+svg {
+  width: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+dialog {
+  color: inherit;
+  box-sizing: border-box;
+  padding: 18px;
+  background: var(--ui-surface);
+  border: var(--ui-rule);
+  border-radius: var(--ui-radius);
+  width: min(94%, 440px);
+  font-size: 13px;
+}
+dialog::backdrop {
+  background: var(--ui-hover);
+  backdrop-filter: blur(4px);
+}
+header {
+  justify-content: space-between;
+}
+h2,
+p {
+  margin: 0;
+}
+header button {
+  font-size: 22px;
+}
+form,
+p {
+  margin-bottom: 14px;
+}
+input,
+button[type='submit'] {
+  background: var(--ui-surface-raised);
+}
+input,
+.load {
+  min-width: 0;
+  flex: 1;
+}
+button[type='submit'],
+.load {
+  color: var(--ui-accent);
+}
+.confirm,
+[role='status'] {
+  color: var(--ui-gantt-guide);
+}
+.preset {
+  padding: 6px 0;
+  border-top: var(--ui-rule);
+}
+.load {
+  display: grid;
+  text-align: left;
+  overflow-wrap: anywhere;
+  gap: 2px;
+}
+@media (max-width: 680px) {
+  .open span {
+    display: none;
+  }
+  dialog {
+    padding: 12px;
+  }
+  button {
+    padding: 0 5px;
+  }
+}

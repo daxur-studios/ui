@@ -1,0 +1,16 @@
+@let w = width();
+<svg [attr.viewBox]="'0 0 ' + w + ' 12'" preserveAspectRatio="none" [class.late]="delta() > 0">
+  @if (w < 10) {
+    <rect x="0" y="2" [attr.width]="w" height="6" />
+  } @else if (shape() === 'Mini bar') {
+    <rect x="0" y="2" [attr.width]="w" height="6" rx="2" opacity=".55" />
+    @if (right()) {
+      <rect [attr.x]="w - 5" y="1" width="5" height="8" rx="1" />
+    }
+  } @else {
+    <path [attr.d]="path()" />
+    @if (shape() === 'Bracket' && right()) {
+      <circle [attr.cx]="w - 3" cy="7" r="3" />
+    }
+  }
+</svg>

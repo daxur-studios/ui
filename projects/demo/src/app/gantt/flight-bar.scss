@@ -1,0 +1,121 @@
+:host {
+  container-type: inline-size;
+}
+:host,
+.ticket {
+  display: grid;
+  height: 100%;
+}
+.ticket {
+  position: relative;
+  color: var(--ui-mint);
+  padding-inline: min(12px, 10%);
+  align-content: center;
+  gap: 3px;
+  font-size: 12px;
+  isolation: isolate;
+  overflow: hidden;
+}
+.late {
+  color: var(--ui-gold);
+}
+.alert {
+  color: var(--ui-gantt-guide);
+}
+.quiet {
+  color: var(--ui-muted);
+}
+.shell {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+  z-index: -1;
+  fill: color-mix(in srgb, currentColor 10%, var(--ui-surface));
+  stroke: color-mix(in srgb, currentColor 50%, var(--ui-surface));
+}
+.rim,
+.bracket .shell {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+.bracket {
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, currentColor 13%, var(--ui-surface)),
+    var(--ui-surface)
+  );
+}
+.arrow .shell {
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+.route,
+.state {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.route b {
+  font-size: 13px;
+  letter-spacing: 0.35px;
+  color: var(--ui-text);
+}
+.route small,
+.state span {
+  margin-left: auto;
+  font-size: 11px;
+}
+.route small {
+  color: var(--ui-muted);
+}
+.state strong {
+  font-weight: 600;
+}
+.icon {
+  width: 15px;
+  max-width: 100%;
+  height: 15px;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex: none;
+}
+.meter {
+  display: flex;
+  gap: 2px;
+}
+i {
+  height: 7px;
+  width: 5px;
+  border: 1px solid;
+  border-radius: 1px;
+}
+i.done {
+  background: currentColor;
+  color: var(--ui-mint);
+}
+@container (width < 84px) {
+  .ticket {
+    padding-inline: 3px;
+    text-align: center;
+  }
+  .route b,
+  .state {
+    font-size: 10px;
+  }
+  .route,
+  .state {
+    justify-content: center;
+    gap: 2px;
+  }
+}
+
+.state small {
+  color: var(--ui-muted);
+  font-size: inherit;
+}

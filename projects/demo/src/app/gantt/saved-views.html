@@ -1,0 +1,68 @@
+<button class="open" aria-label="Saved views" title="Saved views" (click)="open()">
+  <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 17V3q0-1 1-1h10q1 0 1 1v14l-6-4z" /></svg>
+  <span>Views</span>
+</button>
+@if (opened()) {
+  <dialog #views aria-labelledby="saved-title" (close)="opened.set(false)">
+    <header>
+      <h2 id="saved-title">Saved views</h2>
+      <button aria-label="Close views" (click)="views.close()">×</button>
+    </header>
+    <p>
+      {{ video() ? 'Video' : 'Flights' }} · Save filters, row layout,
+      {{ video() ? '' : 'lens, ' }}time and zoom in this browser. Selections and edits stay
+      separate.
+    </p>
+    <form (submit)="$event.preventDefault(); save()">
+      <input
+        aria-label="View name"
+        maxlength="48"
+        placeholder="View name"
+        [value]="name()"
+        (input)="name.set($any($event.target).value)"
+      />
+      <button type="submit" [disabled]="!name().trim()">
+        {{ editing() ? 'Rename' : 'Save view' }}
+      </button>
+      @if (editing()) {
+        <button type="button" (click)="edit()">Cancel</button>
+      }
+    </form>
+    <span role="status">{{ message() }}</span>
+    @for (view of entries(); track view.name) {
+      <div class="preset">
+        <button
+          class="load"
+          [attr.aria-label]="'Load ' + view.name"
+          (click)="restore.emit(view); views.close()"
+        >
+          <b>{{ view.name }}</b>
+          <small
+            >{{ video() ? 'Video' : view.lens }} ·
+            @if (view.attention) {
+              {{
+                view.lens === 'Tracking'
+                  ? 'Late only'
+                  : view.lens === 'Crew'
+                    ? 'Flags only'
+                    : 'Open only'
+              }}
+              ·
+            }
+            @if (view.search) {
+              {{ view.search }} ·
+            }
+            {{ view.order }}</small
+          >
+        </button>
+        @if (deleting() === view) {
+          <button (click)="edit()">Cancel</button>
+          <button class="confirm" (click)="remove(view)">Confirm delete</button>
+        } @else {
+          <button [attr.aria-label]="'Rename ' + view.name" (click)="edit(view)">Rename</button>
+          <button [attr.aria-label]="'Delete ' + view.name" (click)="remove(view)">Delete</button>
+        }
+      </div>
+    }
+  </dialog>
+}

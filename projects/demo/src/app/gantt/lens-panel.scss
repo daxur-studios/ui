@@ -1,0 +1,91 @@
+:host,
+.modes,
+.styles,
+button {
+  display: flex;
+  align-items: center;
+}
+:host {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 6px var(--ui-space);
+  border-bottom: var(--ui-rule);
+  font-size: 13px;
+}
+.modes,
+.styles {
+  gap: 2px;
+}
+button {
+  appearance: none;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ui-muted);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: var(--ui-radius);
+  white-space: nowrap;
+}
+button:hover {
+  background: var(--ui-hover);
+}
+button[aria-pressed='true'] {
+  color: var(--ui-accent);
+  background: color-mix(in srgb, currentColor 10%, var(--ui-surface));
+}
+svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 16px;
+}
+.styles {
+  margin-left: auto;
+}
+.styles svg {
+  width: 20px;
+}
+.styles button[aria-pressed='true'],
+.issues[aria-pressed='true'] {
+  color: var(--ui-gold);
+}
+.feed,
+.issues {
+  border: var(--ui-rule);
+}
+.modes + .issues {
+  margin-left: auto;
+}
+@media (max-width: 680px) {
+  :host {
+    font-size: 12px;
+    gap: 4px;
+    padding: 5px 8px;
+  }
+  .modes,
+  .styles {
+    width: 100%;
+    justify-content: space-between;
+  }
+  button {
+    padding: 0 6px;
+    gap: 3px;
+  }
+  .modes button svg {
+    display: none;
+  }
+  .issues {
+    margin-left: auto;
+  }
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

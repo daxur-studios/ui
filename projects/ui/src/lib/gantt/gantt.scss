@@ -308,3 +308,78 @@ svg {
   height: 100%;
   background: var(--ui-gantt-shade, color-mix(in srgb, var(--_ui-muted) 9%, transparent));
 }
+
+.label.sortable {
+  padding-inline-start: 0;
+  gap: var(--ui-gantt-grip-gap, 0px);
+}
+.lifted {
+  opacity: var(--ui-gantt-lift-opacity, 0.45);
+}
+.grip {
+  flex: 0 0 var(--ui-gantt-grip-width, 32px);
+  height: 100%;
+  border: none;
+  padding: 0;
+  color: var(--_ui-muted);
+  background: transparent;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: grab;
+}
+.grip i {
+  width: 2px;
+  height: 2px;
+  background: currentColor;
+  transform: translateX(-2px);
+  box-shadow:
+    4px 0,
+    0 -5px,
+    4px -5px,
+    0 5px,
+    4px 5px;
+}
+.grip:is(:hover, :focus-visible) {
+  color: var(--_ui-link);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  outline-offset: -2px;
+}
+.drop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 3;
+  pointer-events: none;
+  color: var(--ui-gantt-drop, var(--_ui-link));
+}
+.drop i {
+  position: absolute;
+  width: 100%;
+  border-top: 2px solid;
+  transform: translateY(-50%);
+}
+.drop span {
+  position: absolute;
+  left: var(--_ui-space);
+  transform: translateY(-50%);
+  border: 1px solid;
+  background: var(--_ui-surface-raised);
+  padding: var(--_ui-space-small) var(--_ui-space);
+  border-radius: var(--_ui-radius);
+}
+.drop span.invalid {
+  color: var(--_ui-muted);
+}
+
+.comparison {
+  position: absolute;
+  pointer-events: none;
+  color: var(--ui-gantt-comparison, var(--_ui-link));
+}
+.comparison i {
+  display: block;
+  position: absolute;
+  inset: 25% 0;
+  background: currentColor;
+}

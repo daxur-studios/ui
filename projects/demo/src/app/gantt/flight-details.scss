@@ -1,0 +1,32 @@
+:host {
+  display: block;
+  margin-top: 14px;
+  font-size: 13px;
+}
+div {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 9px;
+  border-top: var(--ui-rule);
+}
+.active {
+  background: var(--ui-surface-raised);
+}
+span {
+  color: var(--ui-mint);
+  font-weight: 600;
+}
+.alert {
+  color: var(--ui-gantt-guide);
+}
+.late {
+  color: var(--ui-gold);
+}
+p,
+small {
+  margin: 0;
+  color: var(--ui-muted);
+  width: 100%;
+}

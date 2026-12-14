@@ -1,0 +1,180 @@
+<header>
+  <div>
+    <small>OPERATIONS &nbsp; / &nbsp; UTC</small>
+    <h1>Crew roster</h1>
+  </div>
+  <demo-timeline-find
+    [lookup]="provider.lookup"
+    [start]="start()"
+    hint="Name, flight or C5000 DX 614"
+    (jump)="jump($event)"
+    (dismiss)="match.set(null)"
+  />
+  <div class="tools">
+    <button class="home" (click)="reset()">Reset view</button>
+    <div class="group">
+      <button aria-label="Previous day" (click)="move(-1)">‹</button
+      ><input
+        class="day"
+        aria-label="Go to date"
+        type="date"
+        [value]="calendarDate(start())"
+        (change)="start.set(onDate(start(), $any($event.target).value))"
+      /><button aria-label="Next day" (click)="move(1)">›</button>
+    </div>
+    <div class="group">
+      <button aria-label="Zoom out" [disabled]="overview()" (click)="resize(zoom() - 1)">−</button>
+      <button (click)="resize(overview() ? 2 : 0)">{{ overview() ? 'Hours' : 'Week' }}</button>
+      <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="resize(zoom() + 1)">
+        +
+      </button>
+    </div>
+  </div>
+</header>
+<section>
+  <div class="filter">
+    @if (!remote) {
+      <label
+        ><svg viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="8" cy="8" r="6" />
+          <path d="m12 12 6 6" />
+        </svg>
+        <input
+          type="search"
+          aria-label="Find crew"
+          placeholder="Name, staff ID, flight or activity"
+          [value]="query()"
+          (input)="query.set($any($event.target).value); focus.set(null); match.set(null)"
+          (keydown.enter)="find(1)"
+          (keydown.shift.enter)="find(-1)"
+      /></label>
+    }
+    @if (!remote && query().trim()) {
+      <output aria-live="polite">{{
+        found().length
+          ? (index() >= 0 ? index() + 1 + ' / ' : '') + found().length + ' on ' + date(start())
+          : 'No matches on ' + date(start())
+      }}</output>
+      <button aria-label="Previous match" [disabled]="!found().length" (click)="find(-1)">‹</button>
+      <button [disabled]="!found().length" aria-label="Next match" (click)="find(1)">Find ›</button>
+    } @else {
+      <span
+        >{{ rows.length.toLocaleString('en-GB') }} crew ·
+        {{ remote ? 'HTTP roster' : 'Sample roster' }}</span
+      >
+    }
+  </div>
+  @if (pages.failed().size) {
+    <div class="filter" role="alert">
+      Roster incomplete · {{ pages.failed().size }}
+      {{ pages.failed().size === 1 ? 'page' : 'pages' }} unavailable
+      <button (click)="pages.retry()">Retry</button>
+    </div>
+  } @else if (pages.loading()) {
+    <div class="filter" role="status">Loading roster…</div>
+  }
+  <ui-gantt
+    [attr.aria-busy]="pages.loading()"
+    [(start)]="start"
+    [rows]="rows"
+    [bars]="bars()"
+    [scale]="scale()"
+    [laneHeight]="80"
+    [sidebarWidth]="compact()?.matches ? 110 : 196"
+    sidebarTitle="Crew member"
+    [tick]="tick()"
+    [formatTime]="time"
+    [axis]="overview() ? axis : undefined"
+    [rowTemplate]="member"
+    [barTemplate]="activity"
+    [comparison]="overview() ? undefined : bracket"
+    [comparisonTemplate]="duty"
+    [describeBar]="describe"
+    (activate)="open($event)"
+    (windowChange)="windowChanged($event)"
+  />
+  <div class="legend">
+    @if (!overview()) {
+      <span class="flight">Customer</span><span class="position">POS · Positioning</span>
+      <span class="taxi">Taxi</span><span class="ready">Ready</span
+      ><span class="bracket">Duty period</span>
+    } @else {
+      <span class="duty">Duty</span>
+    }
+    <span class="standby">Standby</span>
+  </div>
+</section>
+<footer>
+  Read only ·
+  {{
+    overview() ? 'Select a duty to see activities' : 'Select an activity for times and duty details'
+  }}
+  <span
+    >Rows {{ (current()?.firstRow ?? 0) + 1 }}–{{ (current()?.lastRow ?? 0) + 1 }} /
+    {{ rows.length }}</span
+  >
+</footer>
+<ng-template #member let-row>
+  <div class="member" [class.match]="focus() === row.id" [attr.data-person]="row.id">
+    <b>{{ row.label }}</b
+    ><span
+      >{{ row.id }} <i>· {{ row.role }}</i></span
+    >
+  </div>
+</ng-template>
+<ng-template #activity let-a let-w="width">
+  <span class="activity" [class]="a.kind" [class.located]="match() === a.id">
+    @if (a.kind === 'standby') {
+      @if (w >= 60) {
+        <b>Standby</b>
+      }
+      @if (w >= 200) {
+        <span>{{ describeDuty(a) }} · 7 days</span>
+      }
+    } @else if (a.kind === 'duty') {
+      @if (w >= 38) {
+        <b>Duty</b>
+      }
+    } @else {
+      @if (w >= 46) {
+        <b>{{ a.kind === 'taxi' && w < 100 ? 'Taxi' : a.label }}</b>
+      }
+      @if (w >= 136) {
+        <span
+          >{{ time(a.start) }} – {{ time(a.end) }}
+          @if (a.kind === 'position') {
+            · POS
+          }
+        </span>
+      } @else if (a.kind === 'position' && w >= 30) {
+        <span>POS</span>
+      }
+    }
+  </span>
+</ng-template>
+<ng-template #duty let-left="left" let-right="right">
+  <span class="line" [class.left]="left" [class.right]="right"></span>
+</ng-template>
+<dialog #details aria-labelledby="activity" (close)="selected.set(null)">
+  @if (selected(); as a) {
+    <small>{{ a.person.label }} · {{ a.row }}</small>
+    <h2 id="activity">{{ a.label }}</h2>
+    <p>
+      {{ a.person.role }}
+      @if (a.kind === 'position') {
+        · Positioning
+      }
+      @if (a.kind === 'flight') {
+        · Customer flight
+      }
+    </p>
+    @if (a.kind !== 'standby') {
+      <b>{{ date(a.start) }} · {{ time(a.start) }} – {{ time(a.end) }} UTC</b>
+    }
+    <p>{{ describeDuty(a) }} {{ a.kind === 'standby' ? '· 7 days on call' : 'UTC' }}</p>
+    <button (click)="showDuty(a)">
+      {{ a.kind === 'standby' ? 'Show week' : 'Go to duty start' }}
+    </button>
+    <button (click)="details.close()">Close</button>
+  }
+</dialog>

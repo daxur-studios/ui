@@ -6,9 +6,21 @@
       </svg>
       <b>Airside</b>
     </a>
-    <button [attr.aria-pressed]="!video()" (click)="changeExample(false)">Flights</button>
-    <button [attr.aria-pressed]="video()" (click)="changeExample(true)">Video</button>
+    <button [attr.aria-pressed]="!crewing() && !video()" (click)="changeExample(false)">
+      Flights
+    </button>
+    <button [attr.aria-pressed]="crewing()" (click)="goToCrew()">Crewing</button>
+    <button [attr.aria-pressed]="!crewing() && video()" (click)="changeExample(true)">Video</button>
+    @if (!crewing()) {
+      <demo-saved-views
+        [video]="video()"
+        [state]="viewState()"
+        [maxZoom]="max"
+        (restore)="restoreView($event)"
+      />
+    }
     <button
+      [class.push]="crewing()"
       class="theme"
       [attr.aria-label]="light() ? 'Dark mode' : 'Light mode'"
       (click)="light.set(!light())"
@@ -16,283 +28,363 @@
       {{ light() ? '☾' : '☼' }}
     </button>
   </nav>
-  <section>
-    <header>
-      <div>
-        <small>{{ video() ? 'EDIT SUITE   /   25 FPS' : 'OPERATIONS   /   UTC' }}</small>
-        <h1>{{ video() ? 'Departure sequence' : 'Fleet schedule' }}</h1>
-      </div>
-      <div class="tools">
-        <button
-          class="ripple"
-          [disabled]="overview()"
-          [attr.aria-pressed]="selecting() && !overview()"
-          (click)="toggleSelect()"
-          title="Tap bars or drag a box from empty space. Hold Ctrl, Cmd or Shift to add."
-        >
-          <svg viewBox="0 0 24 16" aria-hidden="true">
-            <path d="M2 4V1h4m12 0h4v3m0 8v3h-4M6 15H2v-3m5-5 4 4 6-6" /></svg
-          >Select
-        </button>
-        <button
-          class="ripple"
-          [disabled]="overview()"
-          [attr.aria-pressed]="ripple()"
-          (click)="toggleRipple()"
-          title="Keep the gaps between linked bars when moving or trimming the end"
-        >
-          <svg viewBox="0 0 24 16" aria-hidden="true">
-            <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
-          >Ripple
-        </button>
-        <button class="undo" (click)="undo()" [disabled]="!history().length">↶ Undo</button>
-        <div class="group">
-          <button aria-label="Earlier" (click)="pan(-1)">‹</button>
-          <button title="Reset view" (click)="resetView()">{{ video() ? 'Start' : date() }}</button>
-          <button aria-label="Later" (click)="pan(1)">›</button>
+  @if (crewing()) {
+    <demo-roster [light]="light()" />
+  } @else {
+    <section>
+      <header>
+        <div>
+          <small>{{ video() ? 'EDIT SUITE   /   25 FPS' : 'OPERATIONS   /   UTC' }}</small>
+          <h1>{{ video() ? 'Departure sequence' : 'Fleet schedule' }}</h1>
         </div>
-        <div class="group">
-          @if (period() === 'hours') {
-            <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">−</button>
-            <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
-            <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">+</button>
-          } @else {
-            <button (click)="setPeriod('hours')">Back to hours</button>
-          }
-        </div>
-      </div>
-    </header>
-    <div class="panel">
-      <div class="filters">
-        <label class="search">
-          <svg viewBox="0 0 20 20" aria-hidden="true">
-            <circle cx="8" cy="8" r="6" />
-            <path d="m12 12 6 6" />
-          </svg>
-          <input
-            type="search"
-            aria-label="Filter timeline"
-            [value]="onlySelected() ? '' : search()"
-            (input)="filter($any($event.target).value)"
-            [placeholder]="
-              compact()
-                ? onlySelected()
-                  ? 'Selected'
-                  : 'Search'
-                : onlySelected()
-                  ? 'Showing selected · type to search'
-                  : video()
-                    ? 'Track, title or clip'
-                    : 'Aircraft, route or code'
-            "
-          />
-        </label>
-        <select
-          aria-label="Row order"
-          [value]="order()"
-          (change)="order.set($any($event.target).value)"
-        >
-          <option value="default">Original order</option>
-          <option value="selected">Selected first</option>
-          <option value="reverse">Name Z–A</option>
-          <option value="detail">{{ video() ? 'By role' : 'By aircraft type' }}</option>
-        </select>
-        @if (!video()) {
-          <select
-            class="calendar"
-            aria-label="Time scale"
-            [value]="period()"
-            (change)="setPeriod($any($event.target).value)"
-          >
-            <option value="hours">Hours</option>
-            <option value="day">Days</option>
-            <option value="week">Weeks</option>
-            <option value="month">Months</option>
-          </select>
-        }
-        <div class="pick">
-          @if (!onlySelected() && !overview()) {
-            <button
-              [disabled]="!matches().length"
-              (click)="addMatches()"
-              aria-label="Add matches"
-              title="Add matches across all rows in this time window, including locked items"
-            >
-              + Add {{ matches().length }}
-            </button>
-          }
+        <demo-timeline-find
+          [lookup]="lookup"
+          [start]="start()"
+          [video]="video()"
+          [hint]="video() ? 'Track, title or clip' : 'Flight, aircraft or route'"
+          (jump)="jump($event)"
+          (dismiss)="endFind()"
+        />
+        <div class="tools">
           <button
-            [disabled]="!count()"
-            [attr.aria-pressed]="onlySelected()"
-            (click)="toggleOnly()"
-            title="See the whole selection across filters"
-          >
-            Selected only
-          </button>
-          @if (count()) {
-            <button aria-label="Previous selected" (click)="visit(-1)">‹</button>
-            <button aria-label="Next selected" (click)="visit(1)">›</button>
-          }
-        </div>
-      </div>
-      @if (!view().rows.length) {
-        <div class="empty">No matches <button (click)="filter('')">Clear search</button></div>
-      }
-      <ui-gantt
-        [(start)]="start"
-        [rows]="view().rows"
-        [axis]="axis()"
-        [editScope]="overview() ? undefined : bars()"
-        [bars]="displayed()"
-        [guides]="overview() ? [] : guides()"
-        [collision]="collision()"
-        [unavailable]="overview() ? [] : closures()"
-        [links]="overview() ? [] : links()"
-        [sidebarTitle]="video() ? 'Track' : 'Aircraft'"
-        [sidebarWidth]="compact() ? 88 : sidebar"
-        [laneHeight]="76"
-        [tick]="tick()"
-        [snap]="step()"
-        [edgeSnap]="edgeRadius"
-        [selection]="overview() ? null : selection()"
-        (selectionChange)="setSelection($event)"
-        [selecting]="selecting()"
-        (marqueeChange)="marquee.set($event)"
-        [scale]="scale()"
-        [formatTime]="time()"
-        [rowTemplate]="resource"
-        [barTemplate]="content"
-        [linkMode]="ripple() ? 'ripple' : video() ? 'visual' : 'validate'"
-        (blocked)="notice.set(describe($event))"
-        (activate)="activate($event)"
-        (edit)="apply($event)"
-        (previewChange)="preview.set($event)"
-        (windowChange)="current.set($event)"
-      />
-      <div class="strip">
-        @if (count() && !marquee()) {
-          <button class="clear" aria-label="Clear selection" (click)="clearGroup()">
-            {{ count() }} selected
-            @if (hidden()) {
-              · {{ hidden() }} hidden
-            }
-            &nbsp; ×
-          </button>
-        } @else if (video()) {
-          <span>Video</span><span class="audio">Audio</span><span class="service">Effects</span>
-        } @else {
-          <span>Flight</span><span class="standby">Standby</span
-          ><span class="service">Service</span>
-        }
-        @if (!video() && !overview()) {
-          <button
-            class="ripple slots"
-            [attr.aria-pressed]="checkSlots()"
-            (click)="toggleSlots()"
-            title="Reject overlapping aircraft bookings and maintenance closures"
+            class="ripple"
+            [disabled]="overview()"
+            [attr.aria-pressed]="selecting() && !overview()"
+            (click)="toggleSelect()"
+            title="Tap bars or drag a box from empty space. Hold Ctrl, Cmd or Shift to add."
           >
             <svg viewBox="0 0 24 16" aria-hidden="true">
-              <path d="M2 2h14v12H2zM6 7l4 4L21 1" />
-            </svg>
-            Check slots
+              <path d="M2 4V1h4m12 0h4v3m0 8v3h-4M6 15H2v-3m5-5 4 4 6-6" /></svg
+            >Select
           </button>
+          <button
+            class="ripple"
+            [disabled]="overview()"
+            [attr.aria-pressed]="ripple()"
+            (click)="toggleRipple()"
+            title="Keep the gaps between linked bars when moving or trimming the end"
+          >
+            <svg viewBox="0 0 24 16" aria-hidden="true">
+              <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
+            >Ripple
+          </button>
+          <button class="undo" (click)="undo()" [disabled]="!history().length">↶ Undo</button>
+          <div class="group">
+            <button aria-label="Earlier" (click)="pan(-1)">‹</button>
+            <button title="Reset view" (click)="resetView()">
+              {{ video() ? 'Start' : date() }}
+            </button>
+            <button aria-label="Later" (click)="pan(1)">›</button>
+          </div>
+          <div class="group">
+            @if (period() === 'hours') {
+              <button aria-label="Zoom out" [disabled]="zoom() === 0" (click)="magnify(-1)">
+                −
+              </button>
+              <span>{{ tick() }}{{ video() ? ' fr' : ' min' }}</span>
+              <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="magnify(1)">
+                +
+              </button>
+            } @else {
+              <button (click)="setPeriod('hours')">Back to hours</button>
+            }
+          </div>
+        </div>
+      </header>
+      <div class="panel">
+        @if (!video()) {
+          <demo-lens-panel
+            [lens]="lens()"
+            [summary]="overview()"
+            [selectedOnly]="onlySelected()"
+            (choose)="chooseLens($event)"
+            [(shape)]="shape"
+            [revised]="revised()"
+            (revisedChange)="updateReport($event)"
+            [(attention)]="attention"
+          />
         }
-        <output
-          aria-live="polite"
-          [class.warning]="
-            preview() ? !!preview()?.conflict : notice().startsWith('Blocked') && !marquee()
-          "
+        <demo-timeline-filters
+          [video]="video()"
+          [compact]="compact()"
+          [onlySelected]="onlySelected()"
+          [overview]="overview()"
+          [search]="search()"
+          [order]="order()"
+          [period]="period()"
+          [(start)]="start"
+          [count]="count()"
+          [matches]="onlySelected() || overview() ? 0 : matches().length"
+          (filter)="filter($event)"
+          (sort)="order.set($event); notice.set('')"
+          (setPeriod)="setPeriod($event)"
+          (find)="find($event)"
+          (visit)="visit($event)"
+          (toggleOnly)="toggleOnly()"
+          (addMatches)="addMatches()"
+        />
+        @if (manual()) {
+          <div class="organize">
+            @if (grouped() && !onlySelected()) {
+              @for (group of view().groups; track group.id) {
+                <button
+                  class="fold"
+                  [attr.aria-expanded]="!group.collapsed"
+                  [attr.aria-label]="(group.collapsed ? 'Expand ' : 'Collapse ') + group.id"
+                  (click)="toggleGroup(group.id)"
+                >
+                  <svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 4 4 4 4-4" /></svg>
+                  {{ group.id }} <span>{{ group.rows.length }}</span>
+                  @if (pickedByGroup().get(group.id); as n) {
+                    <strong [title]="n + ' selected'">✓{{ n }}</strong>
+                  }
+                </button>
+              }
+            }
+            <span
+              >Drag the grips or use ↑ ↓
+              {{ grouped() ? 'within a group' : 'to reorder rows' }}</span
+            >
+            <button class="restore" (click)="resetRows()">Reset rows</button>
+          </div>
+        }
+        @if (!view().rows.length && view().groups.length) {
+          <div class="empty">
+            All matches collapsed <button (click)="expandAll()">Expand all</button>
+          </div>
+        } @else if (!view().rows.length) {
+          <div class="empty">
+            No matches
+            <button (click)="filter(''); attention.set(false)">
+              {{ attention() ? 'Clear filters' : 'Clear search' }}
+            </button>
+          </div>
+        }
+        <ui-gantt
+          [(start)]="start"
+          [rows]="view().rows"
+          [axis]="axis()"
+          [editScope]="overview() ? undefined : bars()"
+          [bars]="displayed()"
+          [guides]="overview() ? [] : guides()"
+          [collision]="collision()"
+          [unavailable]="overview() ? [] : closures()"
+          [links]="overview() ? [] : links()"
+          [sidebarTitle]="video() ? 'Track' : 'Aircraft'"
+          [reorderable]="manual()"
+          [canReorder]="canReorder"
+          (rowMove)="moveRow($event)"
+          [sidebarWidth]="compact() ? (manual() ? 98 : 88) : sidebar"
+          [laneHeight]="76"
+          [tick]="tick()"
+          [snap]="step()"
+          [edgeSnap]="edgeRadius"
+          [selection]="overview() ? null : selection()"
+          (selectionChange)="setSelection($event)"
+          [selecting]="selecting()"
+          (marqueeChange)="marquee.set($event)"
+          [scale]="scale()"
+          [formatTime]="time()"
+          [rowTemplate]="resource"
+          [barTemplate]="content"
+          [comparison]="comparison()"
+          [comparisonTemplate]="interval"
+          [describeBar]="describeBar"
+          [linkMode]="ripple() ? 'ripple' : video() ? 'visual' : 'validate'"
+          (blocked)="notice.set(describe($event))"
+          (activate)="activate($event)"
+          (edit)="apply($event)"
+          (previewChange)="preview.set($event)"
+          (windowChange)="windowChanged($event)"
+        />
+        <div class="strip">
+          @if (count() && !marquee()) {
+            <button class="clear" aria-label="Clear selection" (click)="clearGroup()">
+              {{ count() }} selected
+              @if (hidden()) {
+                · {{ hidden() }} hidden
+              }
+              &nbsp; ×
+            </button>
+          } @else if (video()) {
+            <span>Video</span><span class="audio">Audio</span><span class="service">Effects</span>
+          } @else if (tracking()) {
+            <span class="audio">On time / early</span><span class="standby">Late</span>
+          } @else if (operational()) {
+            <span class="audio">{{ lens() === 'Crew' ? 'Cleared' : 'Complete' }}</span>
+            <span style="--ui-tone: var(--ui-gantt-guide)">Needs attention</span>
+          } @else {
+            <span>Customer</span><span class="position">POS · Positioning</span
+            ><span class="standby">Standby</span><span class="maintenance">Service</span>
+          }
+          @if (!video() && !overview()) {
+            <button
+              class="ripple slots"
+              [attr.aria-pressed]="checkSlots()"
+              (click)="toggleSlots()"
+              title="Reject overlapping aircraft bookings and maintenance closures"
+            >
+              <svg viewBox="0 0 24 16" aria-hidden="true">
+                <path d="M2 2h14v12H2zM6 7l4 4L21 1" />
+              </svg>
+              Check slots
+            </button>
+          }
+          <output
+            aria-live="polite"
+            [class.dragging]="!!preview()"
+            [class.warning]="
+              preview() ? !!preview()?.conflict : notice().startsWith('Blocked') && !marquee()
+            "
+          >
+            @if (overview()) {
+              Bookings by start day · Tap a count to open
+            } @else if (marquee(); as box) {
+              {{ box.count }} selected · Release to confirm
+            } @else if (preview(); as p) {
+              {{ describe(p) }}
+            } @else if (!notice() && hidden()) {
+              Choose Selected only to move the group
+            } @else if (!notice() && (selecting() || count())) {
+              {{
+                count()
+                  ? 'Drag a selected bar to move the group'
+                  : 'Tap bars or drag a box from empty space'
+              }}
+            } @else {
+              {{ notice() || 'Snap · ' + step() + (video() ? ' frame' : ' min') }}
+            }
+          </output>
+        </div>
+      </div>
+      <footer>
+        @if (overview()) {
+          Daily totals reflect the current filter.
+        } @else {
+          @if (tracking()) {
+            {{
+              shape() === 'Delta'
+                ? 'Arrows show arrival changes'
+                : 'Lower marks show estimated departure and arrival'
+            }}
+            · Mock data ·
+          }
+          Drag to move · Pull an edge to trim ·
+          {{ selecting() ? 'Tap to select' : 'Click for details' }}
+          <span>Drag empty space to select · Hold at an edge to scroll · Alt skips snapping</span>
+        }
+      </footer>
+    </section>
+
+    <ng-template #resource let-row>
+      <div class="resource" [title]="row.detail">
+        <b>{{ row.label }}</b
+        ><span [class.group-name]="grouped()">{{
+          grouped() && compact() ? row.group : row.detail
+        }}</span>
+      </div>
+    </ng-template>
+    <ng-template #interval let-item let-w="width" let-left="left" let-right="right">
+      <demo-estimate
+        [delta]="info(item).delta ?? 0"
+        [shape]="shape()"
+        [width]="w"
+        [left]="left"
+        [right]="right"
+      />
+    </ng-template>
+    <ng-template
+      #content
+      let-item
+      let-width="width"
+      let-preview="preview"
+      let-left="trimStart"
+      let-right="trimEnd"
+    >
+      @if (!operational() && !overview() && !preview && item.kind === 'leg') {
+        <demo-leg-shell
+          [class.current]="item.id === cursor()"
+          [bar]="item"
+          [width]="width"
+          [time]="time()"
+          [trimStart]="left"
+          [trimEnd]="right"
+        />
+      } @else if (operational() && item.kind === 'leg' && !preview) {
+        <demo-flight-bar
+          [class.current]="item.id === cursor()"
+          [bar]="item"
+          [width]="width"
+          [lens]="lens()"
+          [shape]="shape()"
+          [revised]="revised()"
+          [time]="time()"
+        />
+      } @else {
+        <span
+          class="segment"
+          [class]="item.kind"
+          [class.preview]="preview"
+          [class.neutral]="operational()"
+          [class.current]="item.id === cursor()"
+          [class.picked]="item.hasSelection"
         >
           @if (overview()) {
-            Bookings by start day · Tap a count to open
-          } @else if (marquee(); as box) {
-            {{ box.count }} selected · Release to confirm
-          } @else if (preview(); as p) {
-            {{ describe(p) }}
-          } @else if (!notice() && hidden()) {
-            Choose Selected only to move the group
-          } @else if (!notice() && (selecting() || count())) {
-            {{
-              count()
-                ? 'Drag a selected bar to move the group'
-                : 'Tap bars or drag a box from empty space'
-            }}
-          } @else {
-            {{ notice() || 'Snap · ' + step() + (video() ? ' frame' : ' min') }}
+            <b class="daily"
+              >{{ item.code }}
+              @if (width >= 96) {
+                {{ item.code === '1' ? 'booking' : 'bookings' }}
+              }
+            </b>
+          } @else if (width >= 52) {
+            <b>{{ width >= 105 ? item.label : item.code }}</b>
+            @if (width >= 128) {
+              <span>{{ time()(item.start) }} – {{ time()(item.end) }}</span>
+            }
+            @if (width >= 195) {
+              <em>{{ item.code }}</em>
+            }
+            @if (!item.movable && width >= 145) {
+              <svg viewBox="0 0 16 16" aria-label="Locked">
+                <path
+                  d="M5 7V5a3 3 0 0 1 6 0v2M3 7h10v7H3z"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+              </svg>
+            }
           }
-        </output>
-      </div>
-    </div>
-    <footer>
-      @if (overview()) {
-        Daily totals reflect the current filter.
-      } @else {
-        Drag to move · Pull an edge to trim ·
-        {{ selecting() ? 'Tap to select' : 'Click for details' }}
-        <span>Drag empty space to select · Hold at an edge to scroll · Alt skips snapping</span>
+        </span>
       }
-    </footer>
-  </section>
+    </ng-template>
 
-  <ng-template #resource let-row>
-    <div class="resource">
-      <b>{{ row.label }}</b
-      ><span>{{ row.detail }}</span>
-    </div>
-  </ng-template>
-  <ng-template #content let-item let-width="width" let-preview="preview">
-    <span
-      class="segment"
-      [class]="item.kind"
-      [class.preview]="preview"
-      [class.current]="item.id === cursor()"
-      [class.picked]="item.hasSelection"
-    >
-      @if (overview()) {
-        <b class="daily"
-          >{{ item.code }}
-          @if (width >= 96) {
-            {{ item.code === '1' ? 'booking' : 'bookings' }}
+    <dialog #details aria-labelledby="name" (close)="selected.set(null)">
+      @if (selected(); as s) {
+        <small
+          >{{ s.code }} &nbsp; / &nbsp; {{ s.row }}
+          @if (s.kind === 'leg') {
+            · {{ s.positioning ? 'Positioning' : 'Customer' }}
           }
-        </b>
-      } @else if (width >= 52) {
-        <b>{{ width >= 105 ? item.label : item.code }}</b>
-        @if (width >= 128) {
-          <span>{{ time()(item.start) }} – {{ time()(item.end) }}</span>
+        </small>
+        <h2 id="name">{{ s.label }}</h2>
+        <b
+          >{{ time()(s.start) }} – {{ time()(s.end) }} · {{ s.end - s.start
+          }}{{ video() ? ' frames' : ' min' }}</b
+        >
+        @if (s.kind === 'leg') {
+          @let op = info(s);
+          <demo-flight-details [info]="op" [time]="time()" [lens]="lens()" />
         }
-        @if (width >= 195) {
-          <em>{{ item.code }}</em>
-        }
-        @if (!item.movable && width >= 145) {
-          <svg viewBox="0 0 16 16" aria-label="Locked">
-            <path
-              d="M5 7V5a3 3 0 0 1 6 0v2M3 7h10v7H3z"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            />
-          </svg>
-        }
+        <p>
+          {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
+          @if (s.resizable) {
+            Hold Alt to trim the start or Shift to trim the end.
+          }
+        </p>
+        <button (click)="focusBar(s)">Zoom to selection</button>
+        <button (click)="details.close()">Close</button>
       }
-    </span>
-  </ng-template>
-
-  <dialog #details aria-labelledby="name" (close)="selected.set(null)">
-    @if (selected(); as s) {
-      <small>{{ s.code }} &nbsp; / &nbsp; {{ s.row }}</small>
-      <h2 id="name">{{ s.label }}</h2>
-      <b
-        >{{ time()(s.start) }} – {{ time()(s.end) }} · {{ s.end - s.start
-        }}{{ video() ? ' frames' : ' min' }}</b
-      >
-      <p>
-        {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
-        @if (s.resizable) {
-          Hold Alt to trim the start or Shift to trim the end.
-        }
-      </p>
-      <button (click)="focusBar(s)">Zoom to selection</button>
-      <button (click)="details.close()">Close</button>
-    }
-  </dialog>
+    </dialog>
+  }
 </main>

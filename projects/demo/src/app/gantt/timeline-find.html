@@ -1,0 +1,71 @@
+<button
+  #launcher
+  class="launch"
+  title="Find across the timeline (Ctrl+F)"
+  aria-keyshortcuts="Control+f Meta+f"
+  aria-label="Find across timeline"
+  [attr.aria-expanded]="visible()"
+  (click)="open()"
+>
+  <svg viewBox="0 0 20 20" aria-hidden="true">
+    <circle cx="8" cy="8" r="6" />
+    <path d="m12 12 6 6" /></svg
+  >Find <kbd>Ctrl F</kbd>
+</button>
+@if (visible()) {
+  <section role="search" aria-label="Find across timeline">
+    <div>
+      <input
+        #field
+        type="search"
+        aria-label="Search all bars"
+        [placeholder]="hint()"
+        [value]="text()"
+        (input)="text.set($any($event.target).value); clearResult()"
+        (keydown.enter)="seek(1)"
+        (keydown.shift.enter)="seek(-1)"
+      />
+      <button aria-label="Previous result" [disabled]="!text().trim()" (click)="seek(-1)">↑</button>
+      <button aria-label="Next result" [disabled]="!text().trim()" (click)="seek(1)">↓</button>
+      <button aria-label="Close find" (click)="close()">×</button>
+    </div>
+    <div class="meta">
+      @if (!video()) {
+        <label
+          >From
+          <input
+            type="date"
+            aria-label="Find from date"
+            [value]="calendarDate(anchor())"
+            (change)="date($any($event.target).value)"
+        /></label>
+      }
+      <output aria-live="polite">
+        @switch (finder.status()) {
+          @case ('searching') {
+            Searching…
+          }
+          @case ('found') {
+            @if (finder.hit(); as hit) {
+              <b>{{ hit.label }}</b> ·
+              {{
+                video()
+                  ? 'Frame ' + hit.start
+                  : calendarDate(hit.start) + ' ' + time(hit.start) + ' UTC'
+              }}
+            }
+          }
+          @case ('empty') {
+            No matches
+          }
+          @case ('error') {
+            Search failed · Enter to retry
+          }
+          @default {
+            Enter for next · Shift + Enter for previous
+          }
+        }
+      </output>
+    </div>
+  </section>
+}

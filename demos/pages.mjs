@@ -48,6 +48,184 @@ const nextSeed = (id, text, narration) => async (page, demo) => {
 };
 export const pages = {
   ...gamePages,
+  'gantt-crewing': {
+    route: '/gantt',
+    intro:
+      'Blue flights carry customers. The purple flight on the second row is positioning the aircraft. Bright corners mark edges you can trim.',
+    async action(page, demo) {
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const visible = (selector) => () => page.locator(selector).first().waitFor();
+      await demo.click(button('Tasks'), {
+        id: 'tasks',
+        narration:
+          'In Tasks, red and green show what needs attention. The positioning label stays on the flight.',
+        ready: visible('.ticket.alert'),
+      });
+      await demo.click(button('Crewing'), {
+        id: 'crew',
+        narration:
+          'Crewing puts one person on each row. Follow Maya from her taxi to her last flight. The thin line underneath spans the entire duty.',
+        ready: visible('[data-id="C0001/0/DX 104"]'),
+      });
+      await demo.click(page.locator('[data-id="C0004/0/standby"]'), {
+        id: 'reserve',
+        narration: 'Alex is on call. The details show that this assignment covers seven days.',
+        ready: visible('dialog[open]'),
+      });
+      await demo.click(button('Show week'), {
+        id: 'week',
+        narration: 'Zoom out to compare daily duties against the whole standby period.',
+        ready: visible('[data-id="C0001/0/duty"]'),
+      });
+      await page.getByLabel('Find crew').fill('C5000');
+      await demo.click(button('Next match'), {
+        id: 'find',
+        narration:
+          'A staff number takes us straight to the last person in this sample of five thousand. The address now remembers the view.',
+        ready: async () => {
+          await page.locator('[data-person="C5000"].match').waitFor();
+          await page.waitForURL((url) => url.searchParams.get('focus') === 'C5000');
+        },
+      });
+      await demo.click(button('Reset view'), {
+        id: 'reset',
+        narration: 'Reset brings us back to the first person and the original shift time.',
+        ready: visible('[data-id="C0001/0/Taxi to LHR"]'),
+      });
+    },
+  },
+  'gantt-lenses': {
+    route: '/gantt',
+    intro: 'Follow the Amsterdam flight in the top row. It should reach London at ten.',
+    async action(page, demo) {
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const flight = page.locator('[data-id="DX 105"]');
+      const tap = (name, id, narration, ready) =>
+        demo.click(button(name), { id, narration, ready });
+      const selected = (name) => () =>
+        button(name).and(page.locator('[aria-pressed=true]')).waitFor();
+      await tap(
+        'Tracking',
+        'bracket',
+        'The upper bracket is the schedule. The lower one is the tracking estimate. It reaches eleven, five minutes into the next flight.',
+        () => flight.filter({ hasText: '+60m' }).waitFor(),
+      );
+      await tap(
+        'Mini bar',
+        'mini',
+        'The second design uses a narrow bar for the whole estimated flight. The bright tip marks arrival.',
+        selected('Mini bar'),
+      );
+      await tap(
+        'Delta',
+        'delta',
+        'The third design draws an arrow for just the difference. An hour late is easy to spot.',
+        selected('Delta'),
+      );
+      await tap(
+        'Mock DX 105 ETA',
+        'report',
+        'A new sample report brings arrival forward to ten twenty. The arrow shrinks. The schedule stays put.',
+        () => flight.filter({ hasText: '+20m' }).waitFor(),
+      );
+      await tap(
+        'Tasks',
+        'tasks',
+        'Switch to tasks. Two checks are still open on the Amsterdam flight. Green ticks mark completed lists.',
+        () => flight.filter({ hasText: '2 open' }).waitFor(),
+      );
+      await demo.click(flight, {
+        id: 'list',
+        narration:
+          'Open the flight to see what is missing. Here, the load sheet and dispatch release are outstanding.',
+        ready: () =>
+          page
+            .getByRole('dialog')
+            .getByText(/Open · Load/)
+            .waitFor(),
+      });
+      await button('Close').click();
+      await tap(
+        'Crew',
+        'crew',
+        'Crew shows a pairing restriction on the first row, and a missing aircraft qualification on the second.',
+        () => flight.filter({ hasText: 'Pairing' }).waitFor(),
+      );
+      await tap(
+        'Flags only',
+        'flags',
+        'Filter to just the flagged flights. These are fictional alerts for the team to review.',
+        selected('Flags only'),
+      );
+      await button('Saved views').click();
+      await page.getByLabel('View name').fill('Crew review');
+      await tap(
+        'Save view',
+        'save',
+        'Save this view in the browser to return to the same checks, filters, and zoom.',
+        () => button('Load Crew review').waitFor(),
+      );
+    },
+  },
+  'gantt-rows': {
+    route: '/gantt',
+    intro:
+      'Let’s put two flights on different aircraft into one selection, and rearrange the schedule around them.',
+    async action(page, demo) {
+      const order = page.getByLabel('Row order');
+      const leg = (id) => page.locator('[data-id="' + id + '"]');
+      const grip = (id) => page.getByLabel('Reorder ' + id, { exact: true });
+      await leg('DX 105').click({ modifiers: ['Control'] });
+      await leg('DX 220').click({ modifiers: ['Control'] });
+      await order.selectOption('grouped');
+      await page.locator('.fold strong').nth(1).waitFor();
+      await demo.capture({
+        id: 'types',
+        narration:
+          'Group by type brings similar aircraft together. The green check marks show where the selected flights are.',
+      });
+      await demo.click(page.getByLabel('Collapse A320'), {
+        id: 'fold',
+        narration: 'Fold away the first group. One flight is hidden, but both are still selected.',
+        ready: () => page.getByLabel('Clear selection').filter({ hasText: '1 hidden' }).waitFor(),
+      });
+      await grip('G-AX05').hover();
+      await page.mouse.down();
+      await grip('G-AX02').hover({ force: true });
+      await page.locator('.drop i').waitFor();
+      await demo.capture({
+        id: 'lift',
+        narration: 'Drag the grip next to Madrid. The line shows where the whole row will land.',
+      });
+      await page.mouse.up();
+      await page.locator('.resource b').first().filter({ hasText: 'G-AX05' }).waitFor();
+      await demo.capture({
+        id: 'land',
+        narration:
+          'Madrid now sits above Edinburgh. All the flight times and aircraft assignments stay the same.',
+      });
+      await demo.click(page.getByLabel('Next selected'), {
+        id: 'find',
+        narration:
+          'Next selected brings the hidden flight back into view, alongside the other selection.',
+        ready: () => leg('DX 105').locator('.current').waitFor(),
+      });
+      await demo.click(page.getByText('Selected only', { exact: true }), {
+        id: 'restore',
+        narration: 'Leave this view and the same group is folded. Madrid is still at the top.',
+        ready: () => page.getByLabel('Expand A320').waitFor(),
+      });
+      await page.getByRole('button', { name: 'Video', exact: true }).click();
+      await order.selectOption('manual');
+      await grip('V1').press('ArrowUp');
+      await page.locator('.resource b').first().filter({ hasText: 'V1' }).waitFor();
+      await demo.capture({
+        id: 'tracks',
+        narration:
+          'In the video editor, choose manual order. Here the up arrow moved the footage above the titles.',
+      });
+    },
+  },
   'gantt-filters': {
     route: '/gantt',
     intro:
