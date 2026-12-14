@@ -26,6 +26,8 @@ Import `UiGameSurface`, `UiGamePanel`, `UiGameLevel`, `UiGameSwitch` and `UiGame
 
 ## Timeline
 
+**[Start here for Gantt, timelines and calendars](GANTT.md)**. Use the standalone example, shared styles and screen recipes to integrate a schedule. The sections below cover individual APIs in detail.
+
 Import `UiGantt` in a standalone Angular component. The host owns the data and decides whether to accept changes. These examples use minutes. Use integer frames for video or epoch milliseconds for real schedules. Keep `start`, `end`, `tick`, `snap` and the time formatter in the same unit.
 
 ```ts
@@ -212,7 +214,11 @@ readonly describe = (leg: Leg) => {
 
 In **Flights → Tracking**, compare DX 105 on the first row. Its plan runs from 08:30 to 10:00 UTC. The sample estimate runs from 08:42 to 11:00. **Bracket** pairs an upper scheduled edge with a lower estimate. **Mini bar** shows the whole estimate beneath a cut-corner ticket. **Delta** shows just the change in arrival, with an arrow pointing towards the new time. **Mock DX 105 ETA** toggles the original day's estimate between 11:00 and 10:20. The original report stays fixed when you edit a booking. Hours and days show individual flights. Weeks and months summarise matches.
 
-**Tasks** shows open items with a count and checklist. **Crew** marks sample pairing and aircraft qualification issues. **Late only**, **Open only** and **Flags only** combine with search. **Selected only** temporarily bypasses those filters. Click a flight for text details. These are fictional examples of statuses from another system. The demo neither assesses medical fitness nor enforces crew rules.
+**Tasks** shows open items with a count and checklist. **Crew** shows pairing, aircraft qualification, shift and overlap issues in a fictional dispatch team. **Late only**, **Open only** and **Flags only** combine with search. **Selected only** temporarily bypasses those filters. Click a flight for text details. The checks are illustrative application logic and have no operational authority.
+
+In **Flights → Crew**, open **DX 105 → Change crew**. The outlined interval is the target flight. Solid blocks are existing assignments, including flights hidden by filters. Choose **Ben Lee** as first officer, then **Apply assignment**. Open **Flight assignments** to see the same flight on both crew rows. **Undo** restores the original pair. A candidate must cover the flight, hold the sample aircraft rating and have no conflicting booking. A leg ending at the next departure is allowed. Changing flight times can create a conflict. The chart flags both flights for review.
+
+The linked team at `/gantt?view=assignments` has 27 fictional people. Filter by name or role, or use Ctrl/Cmd+F for flights and names on other dates. Open a booking and choose **Show in fleet** to jump to its aircraft. Links restore the view and omit local edits. The independent **Sample roster** at `/gantt?view=crew` exercises paging with 5,000 people.
 
 Use **Views** in the top bar to save, load, rename or delete a named setup in this browser. Flights and video have separate lists. Saved settings include search, lens, estimate style, exception filter, order, folds, left edge, scale and zoom. Missing row IDs are ignored and new rows follow the saved rows. The current selection, temporary selection-only display, theme, validation choices, edits and simulated report updates are excluded. Reloading starts with the default schedule until you load a view.
 

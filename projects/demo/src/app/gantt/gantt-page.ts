@@ -1,3 +1,6 @@
+import { AssignmentBoard } from './assignment-board';
+import { CrewEditor } from './crew-editor';
+import { Dispatch, assigned, type Pair } from './dispatch';
 import { TimelineFind } from './timeline-find';
 import { matchesSegment, seekSegment } from './find-segment';
 import type { TimelineLookup, TimelineHit } from '@daxur-studios/ui';
@@ -124,6 +127,8 @@ function flightPage(day: number) {
     RouterLink,
     UiGantt,
     RosterPage,
+    AssignmentBoard,
+    CrewEditor,
     TimelineFilters,
     TimelineFind,
     LegShell,
@@ -175,7 +180,10 @@ export class GanttPage {
       shape = this.shape();
     return (bar: Segment) => comparison(bar, operations(bar, revised), shape);
   });
-  protected readonly info = (bar: Segment) => operations(bar, this.revised());
+  protected readonly dispatch = computed(() => new Dispatch(this.bars()));
+  protected readonly assigned = assigned;
+  protected readonly info = (bar: Segment) =>
+    operations(bar, this.revised(), this.dispatch().issues.get(bar.id));
   protected readonly describeBar = (bar: Segment) => {
     if (bar.kind !== 'leg' || this.overview()) return '';
     const type = bar.positioning ? 'Positioning' : 'Customer';
@@ -188,8 +196,8 @@ export class GanttPage {
       ' · ' +
       type +
       ' · ' +
-      (this.lens() === 'Crew' && info.qualification
-        ? 'Missing ' + info.type + ' qualification'
+      (this.lens() === 'Crew' && info.issues.length
+        ? info.issues.map((i) => i.text).join(' · ')
         : state.text) +
       (estimate ? ' · Estimated ' + clock(estimate.start) + ' – ' + clock(estimate.end) : '')
     );
@@ -245,7 +253,7 @@ export class GanttPage {
   private readonly finder = viewChild(TimelineFind);
   private readonly extra = signal<string | null>(null);
   protected readonly lookup: TimelineLookup = async (q) =>
-    seekSegment(q, this.video(), this.changes());
+    seekSegment(q, this.video(), this.changes(), this.assignments());
   /** Include the single result even when hidden by the current filter. */
   protected jump(hit: TimelineHit) {
     this.period.set('hours');
@@ -255,7 +263,7 @@ export class GanttPage {
     if (group && this.collapsed().has(group)) this.toggleGroup(group);
     this.cursor.set(hit.id);
     this.start.set(hit.start);
-    this.reveal(hit.id);
+    if (!this.pendingFlight) this.reveal(hit.id);
   }
   private readonly cursorIndex = computed(
     () => this.selection()?.indexOf(this.cursor() ?? '') ?? -1,
@@ -469,16 +477,28 @@ export class GanttPage {
     const id = this.preview()?.before.id;
     return id ? sourceDay(id) : null;
   });
-  /** Pin only the days needed by the active gesture, selection and local edit history. */
+  /** Keep the dispatch index stable until panning crosses a day boundary. */
+  private readonly boardDay = computed(() => Math.floor(this.boardStart() / DAY));
+  private readonly boardDays = computed(() => Math.ceil(this.boardSpan() / DAY));
+  /** Pin the days needed by ongoing edits, search and both views. */
   private readonly days = computed(() => {
     const days = new Set<number>();
     for (let d = this.firstDay() - 1; d <= this.lastDay() + 1; d++) days.add(d);
+    if (this.assignments()) {
+      const from = this.boardDay();
+      for (let d = from - 1; d <= from + this.boardDays() + 1; d++) days.add(d);
+    }
     const target = this.extra();
     if (target && !this.video()) days.add(sourceDay(target));
     const drag = this.draggingDay();
     if (drag !== null) days.add(drag);
     for (const id of this.selection() ?? []) days.add(sourceDay(id));
-    for (const id of this.changes().keys()) days.add(sourceDay(id));
+    if (!this.video())
+      for (const edit of this.changes().values()) {
+        days.add(sourceDay(edit.id));
+        days.add(Math.floor(edit.start / DAY));
+        days.add(Math.floor(edit.end / DAY));
+      }
     return days;
   });
   private readonly cache = linkedSignal<Set<number>, Map<number, ReturnType<typeof flightPage>>>({
@@ -490,7 +510,11 @@ export class GanttPage {
     },
   });
   private readonly pages = computed(() => [...this.cache().values()]);
-  private readonly changes = signal(new Map<string, Segment>());
+  private readonly flightEdits = signal(new Map<string, Segment>());
+  private readonly videoEdits = signal(new Map<string, Segment>());
+  private readonly changes = computed(() =>
+    this.video() ? this.videoEdits() : this.flightEdits(),
+  );
   protected readonly bars = computed(() => {
     const source = this.video() ? clips : this.pages().flatMap((page) => page.bars);
     const edits = this.changes();
@@ -534,7 +558,12 @@ export class GanttPage {
   protected readonly current = signal<TimelineWindow | null>(null);
   protected readonly selected = signal<Segment | null>(null);
   protected readonly preview = signal<TimelineProposal<Segment> | null>(null);
-  protected readonly history = signal<Segment[][]>([]);
+  private readonly flightHistory = signal<Segment[][]>([]);
+  private readonly videoHistory = signal<Segment[][]>([]);
+  private get history() {
+    return this.video() ? this.videoHistory : this.flightHistory;
+  }
+  protected readonly canUndo = computed(() => !!this.history().length);
   protected readonly notice = signal('');
   protected readonly sidebar = SIDEBAR;
   private readonly breakpoint = toSignal(inject(BreakpointObserver).observe('(max-width: 680px)'));
@@ -626,11 +655,30 @@ export class GanttPage {
   }
   private readonly url = new ViewUrl();
   protected readonly crewing = signal(this.url.mode === 'crew');
+  protected readonly assignments = signal(this.url.mode === 'assignments');
+  protected readonly boardStart = signal(
+    this.assignments() ? this.url.number('t', MORNING) : MORNING,
+  );
+  protected readonly boardSpan = signal(DAY);
+  protected readonly editingCrew = signal(false);
+  protected openAssignments(start?: number) {
+    this.changeExample(false);
+    this.boardStart.set(start ?? this.start());
+    this.assignments.set(true);
+    this.notice.set('');
+  }
+  protected saveCrew(leg: Segment, pair: Pair) {
+    if (this.dispatch().check(leg, pair).length) return;
+    this.history.update((list) => [...list, [leg]]);
+    this.replace([{ ...leg, crew: pair }]);
+    this.notice.set(leg.code + ' · ' + pair.Captain + ' / ' + pair['First officer'] + ' assigned');
+    this.dialog().nativeElement.close();
+  }
   constructor() {
     const url = this.url;
     const video = url.mode === 'video';
     this.light.set(url.query.get('theme') === 'light');
-    if (!this.crewing()) {
+    if (!this.crewing() && !this.assignments()) {
       this.video.set(video);
       const groups = new Set(this.rows().map((row) => row.group));
       this.restoreView({
@@ -657,7 +705,7 @@ export class GanttPage {
       this.pendingRow = url.row;
     }
     url.sync(() => {
-      if (this.crewing()) return null;
+      if (this.crewing() || this.assignments()) return null;
       const view = this.current();
       if (!view) return null;
       const state = this.viewState();
@@ -679,10 +727,22 @@ export class GanttPage {
       };
     });
   }
+  /** A newly mounted fleet chart has no measurable viewport until its first window. */
+  private pendingFlight: string | null = null;
   private pendingRow: string | null = null;
   protected windowChanged(view: TimelineWindow) {
     this.current.set(view);
-    if (this.pendingRow) {
+    if (this.pendingFlight) {
+      const id = this.pendingFlight;
+      this.pendingFlight = null;
+      afterNextRender(
+        () => {
+          this.chart().reveal(id);
+          this.extra.set(null);
+        },
+        { injector: this.injector },
+      );
+    } else if (this.pendingRow) {
       const row = this.pendingRow;
       this.pendingRow = null;
       afterNextRender(() => this.chart()?.revealRow(row, 'start'), { injector: this.injector });
@@ -712,7 +772,7 @@ export class GanttPage {
     }
     this.cursor.set(hit.id);
     this.notice.set(target + 1 + ' / ' + results.length + ' · ' + hit.code);
-    this.reveal(hit.id);
+    if (!this.pendingFlight) this.reveal(hit.id);
   }
   protected endFind() {
     if (this.extra() && this.cursor() === this.extra()) this.cursor.set(null);
@@ -720,11 +780,13 @@ export class GanttPage {
   }
   protected goToCrew() {
     this.finder()?.close();
+    this.assignments.set(false);
     this.crewing.set(true);
   }
   protected changeExample(video: boolean) {
     this.finder()?.close();
     this.endFind();
+    this.assignments.set(false);
     this.crewing.set(false);
     if (this.video() === video) return;
     this.clearGroup();
@@ -733,14 +795,13 @@ export class GanttPage {
     this.resetRows();
     this.chooseLens('Schedule');
     this.video.set(video);
-    this.history.set([]);
     this.notice.set('');
     this.resetView();
   }
   protected resetView() {
     const first = this.view().rows[0];
     if (first)
-      afterNextRender(() => this.chart()?.revealRow(first.id, 'start'), {
+      afterNextRender(() => !this.assignments() && this.chart()?.revealRow(first.id, 'start'), {
         injector: this.injector,
       });
     this.period.set('hours');
@@ -769,6 +830,15 @@ export class GanttPage {
       );
     this.zoom.update((z) => z + direction);
   }
+  protected showFlight(bar: Segment) {
+    this.dialog().nativeElement.close();
+    this.assignments.set(false);
+    this.chooseLens('Crew');
+    this.filter('');
+    this.attention.set(false);
+    this.pendingFlight = bar.id;
+    this.jump({ ...bar, cursor: bar.id });
+  }
   protected focusBar(bar: Segment) {
     const view = this.current();
     if (!view) return;
@@ -781,12 +851,13 @@ export class GanttPage {
     this.dialog().nativeElement.close();
   }
   protected inspect(bar: Segment) {
+    this.editingCrew.set(false);
     this.selected.set(bar);
     this.dialog().nativeElement.showModal();
   }
   /** Install one immutable snapshot for a drop, keyboard edit or undo. */
   private replace(bars: Segment[]) {
-    this.changes.update((items) => {
+    (this.video() ? this.videoEdits : this.flightEdits).update((items) => {
       const next = new Map(items);
       for (const bar of bars) next.set(bar.id, bar);
       return next;

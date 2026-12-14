@@ -6,12 +6,15 @@
       </svg>
       <b>Airside</b>
     </a>
-    <button [attr.aria-pressed]="!crewing() && !video()" (click)="changeExample(false)">
+    <button
+      [attr.aria-pressed]="!crewing() && !assignments() && !video()"
+      (click)="changeExample(false)"
+    >
       Flights
     </button>
-    <button [attr.aria-pressed]="crewing()" (click)="goToCrew()">Crewing</button>
+    <button [attr.aria-pressed]="crewing() || assignments()" (click)="goToCrew()">Crewing</button>
     <button [attr.aria-pressed]="!crewing() && video()" (click)="changeExample(true)">Video</button>
-    @if (!crewing()) {
+    @if (!crewing() && !assignments()) {
       <demo-saved-views
         [video]="video()"
         [state]="viewState()"
@@ -20,7 +23,7 @@
       />
     }
     <button
-      [class.push]="crewing()"
+      [class.push]="crewing() || assignments()"
       class="theme"
       [attr.aria-label]="light() ? 'Dark mode' : 'Light mode'"
       (click)="light.set(!light())"
@@ -29,7 +32,21 @@
     </button>
   </nav>
   @if (crewing()) {
-    <demo-roster [light]="light()" />
+    <demo-roster [light]="light()" (assignments)="openAssignments($event)" />
+  } @else if (assignments()) {
+    <demo-assignment-board
+      [light]="light()"
+      [compact]="!!compact()"
+      [dispatch]="dispatch()"
+      [lookup]="lookup"
+      [(start)]="boardStart"
+      [canUndo]="canUndo()"
+      [message]="notice()"
+      (roster)="goToCrew()"
+      (inspect)="inspect($event)"
+      (undo)="undo()"
+      (windowChange)="boardSpan.set($event.end - $event.start)"
+    />
   } @else {
     <section>
       <header>
@@ -68,7 +85,7 @@
               <path d="M1 8h21m-5-5 5 5-5 5M3 3v10m5-10v10" /></svg
             >Ripple
           </button>
-          <button class="undo" (click)="undo()" [disabled]="!history().length">↶ Undo</button>
+          <button class="undo" (click)="undo()" [disabled]="!canUndo()">↶ Undo</button>
           <div class="group">
             <button aria-label="Earlier" (click)="pan(-1)">‹</button>
             <button title="Reset view" (click)="resetView()">
@@ -98,6 +115,7 @@
             [summary]="overview()"
             [selectedOnly]="onlySelected()"
             (choose)="chooseLens($event)"
+            (assignments)="openAssignments()"
             [(shape)]="shape"
             [revised]="revised()"
             (revisedChange)="updateReport($event)"
@@ -317,7 +335,7 @@
           [width]="width"
           [lens]="lens()"
           [shape]="shape()"
-          [revised]="revised()"
+          [info]="info(item)"
           [time]="time()"
         />
       } @else {
@@ -358,8 +376,14 @@
         </span>
       }
     </ng-template>
-
-    <dialog #details aria-labelledby="name" (close)="selected.set(null)">
+  }
+  @if (!crewing()) {
+    <dialog
+      #details
+      aria-labelledby="name"
+      [style.width]="editingCrew() ? 'min(94%, 480px)' : null"
+      (close)="selected.set(null); editingCrew.set(false)"
+    >
       @if (selected(); as s) {
         <small
           >{{ s.code }} &nbsp; / &nbsp; {{ s.row }}
@@ -368,22 +392,36 @@
           }
         </small>
         <h2 id="name">{{ s.label }}</h2>
-        <b
-          >{{ time()(s.start) }} – {{ time()(s.end) }} · {{ s.end - s.start
-          }}{{ video() ? ' frames' : ' min' }}</b
-        >
-        @if (s.kind === 'leg') {
-          @let op = info(s);
-          <demo-flight-details [info]="op" [time]="time()" [lens]="lens()" />
-        }
-        <p>
-          {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
-          @if (s.resizable) {
-            Hold Alt to trim the start or Shift to trim the end.
+        @if (editingCrew()) {
+          <demo-crew-editor [leg]="s" [dispatch]="dispatch()" (save)="saveCrew(s, $event)" />
+        } @else {
+          <b
+            >{{ time()(s.start) }} – {{ time()(s.end) }} · {{ s.end - s.start
+            }}{{ video() ? ' frames' : ' min' }}</b
+          >
+          @if (s.kind === 'leg') {
+            @let op = info(s);
+            <demo-flight-details
+              [info]="op"
+              [pair]="assigned(s)"
+              [time]="time()"
+              [lens]="assignments() ? 'Crew' : lens()"
+            />
+            <button (click)="editingCrew.set(true)">Change crew</button>
           }
-        </p>
-        <button (click)="focusBar(s)">Zoom to selection</button>
-        <button (click)="details.close()">Close</button>
+          @if (assignments()) {
+            <button (click)="showFlight(s)">Show in fleet</button>
+          } @else {
+            <p>
+              {{ s.movable ? 'Use ← or → to move.' : 'Locked to the published schedule.' }}
+              @if (s.resizable) {
+                Hold Alt to trim the start or Shift to trim the end.
+              }
+            </p>
+            <button (click)="focusBar(s)">Zoom to selection</button>
+          }
+        }
+        <button (click)="details.close()">{{ editingCrew() ? 'Cancel' : 'Close' }}</button>
       }
     </dialog>
   }

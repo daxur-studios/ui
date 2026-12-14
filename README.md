@@ -18,6 +18,8 @@ npm test
 
 ### Interactive timelines
 
+**[Adopt the Gantt, timeline and calendar in another app](projects/ui/GANTT.md)**. The same guide ships at `node_modules/@daxur-studios/ui/GANTT.md`.
+
 Open [Gantt](http://daxur-studios-ui.localhost:4200/gantt) or follow its link on the home page. Move the Amsterdam return, try moving it before its inbound leg lands, then inspect the short refuel on the fourth row. Switch to Video to try frame edits and overlapping audio. Sample edits are held until reload. See the [API and example](projects/ui/README.md#timeline) and [record](docs/runbook/14_gantt.md).
 
 Run `npm run test:e2e -- e2e/gantt.spec.ts` for timeline interactions and `npm run demo:pages -- gantt` for a narrated walkthrough.

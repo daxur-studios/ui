@@ -3,6 +3,8 @@ import type { TimelineRow, TimelineBar, TimelineLink } from '@daxur-studios/ui';
 /** Preserve app metadata on every proposed edit. */
 export interface Segment extends TimelineBar {
   code: string;
+  /** A local replacement belongs to one occurrence, even after a move. */
+  crew?: import('./dispatch').Pair;
   /** Empty repositioning leg in this mock schedule. */
   positioning?: boolean;
   /** Independent mock departure and arrival estimates in absolute UTC minutes. */

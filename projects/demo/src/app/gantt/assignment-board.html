@@ -1,0 +1,105 @@
+<header>
+  <div>
+    <small>DISPATCH &nbsp; / &nbsp; UTC</small>
+    <h1>Flight assignments</h1>
+  </div>
+  <demo-timeline-find
+    [start]="start()"
+    [lookup]="lookup()"
+    hint="Name, flight, aircraft or route"
+    (jump)="jump($event)"
+    (dismiss)="match.set(null)"
+  />
+  <div class="tools">
+    <button class="home" (click)="roster.emit()">Sample roster</button>
+    <button class="home" [disabled]="!canUndo()" (click)="undo.emit()">↶ Undo</button>
+    <div class="group">
+      <button aria-label="Previous day" (click)="start.set(start() - day)">‹</button>
+      <input
+        class="day"
+        type="date"
+        aria-label="Go to date"
+        [value]="calendarDate(start())"
+        (change)="start.set(onDate(start(), $any($event.target).value))"
+      />
+      <button aria-label="Next day" (click)="start.set(start() + day)">›</button>
+    </div>
+    <div class="group">
+      <button aria-label="Zoom out" [disabled]="!zoom()" (click)="resize(zoom() - 1)">−</button>
+      <button aria-label="Zoom in" [disabled]="zoom() === max" (click)="resize(zoom() + 1)">
+        +
+      </button>
+    </div>
+  </div>
+</header>
+<section>
+  <div class="filter">
+    <label
+      ><input
+        type="search"
+        aria-label="Filter team"
+        placeholder="Filter by name or role"
+        [value]="filter()"
+        (input)="filter.set($any($event.target).value)"
+    /></label>
+    <button [attr.aria-pressed]="flags()" (click)="flags.set(!flags())">Flags only</button>
+    <span>{{ rows().length }} crew · Linked to fleet schedule</span>
+  </div>
+  @if (!rows().length) {
+    <div class="filter" role="status">No matching crew</div>
+  }
+  <ui-gantt
+    [(start)]="start"
+    [rows]="rows()"
+    [bars]="bookings()"
+    [scale]="scale()"
+    [tick]="tick()"
+    [formatTime]="time"
+    [sidebarWidth]="compact() ? 112 : 184"
+    sidebarTitle="Crew member"
+    [laneHeight]="72"
+    [rowTemplate]="member"
+    [barTemplate]="booking"
+    [describeBar]="describe"
+    (activate)="inspect.emit($event.leg)"
+    (windowChange)="windowChanged($event)"
+  />
+  <div class="legend">
+    <span class="flight">Customer</span><span class="position">Positioning</span
+    ><span class="issue">Needs review</span>
+  </div>
+</section>
+<footer>
+  Open a flight to change its crew · Demo shifts in UTC
+  <output aria-live="polite">{{ message() }}</output>
+</footer>
+<ng-template #member let-person>
+  <div class="member">
+    <b>{{ person.label }}</b
+    ><span
+      >{{ person.role }}
+      <i
+        >·
+        {{
+          person.shift[1] === day ? 'All day' : time(person.shift[0]) + '–' + time(person.shift[1])
+        }}</i
+      ></span
+    >
+  </div>
+</ng-template>
+<ng-template #booking let-b let-w="width">
+  @let problem = warning(b);
+  <span
+    class="activity"
+    [class]="problem ? 'issue' : b.leg.positioning ? 'position' : 'flight'"
+    [class.located]="match()?.id === b.leg.id && match()?.row === b.row"
+  >
+    <b
+      >{{ problem ? '! ' : '' }}{{ w >= 68 ? b.leg.code : '' }}
+      {{ b.leg.positioning && w >= 100 ? 'POS' : w >= 160 ? b.leg.label : '' }}</b
+    >
+    @if (w >= 82) {
+      <span>{{ problem && w >= 144 ? problem : time(b.start) + ' – ' + time(b.end) }}</span>
+    }
+  </span>
+</ng-template>

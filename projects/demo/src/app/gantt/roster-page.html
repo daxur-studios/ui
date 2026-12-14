@@ -11,6 +11,7 @@
     (dismiss)="match.set(null)"
   />
   <div class="tools">
+    <button class="home" (click)="assignments.emit(start())">Flight assignments</button>
     <button class="home" (click)="reset()">Reset view</button>
     <div class="group">
       <button aria-label="Previous day" (click)="move(-1)">‹</button

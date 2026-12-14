@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Segment } from './data';
-import { operations, status, TASKS, type Style, type Lens } from './operations';
+import { type Operations, status, TASKS, type Style, type Lens } from './operations';
 
 /** Keep the schedule's hit region intact while swapping the painted SVG silhouette. */
 @Component({
@@ -15,9 +15,8 @@ export class FlightBar {
   readonly width = input.required<number>();
   readonly lens = input.required<Lens>();
   readonly shape = input.required<Style>();
-  readonly revised = input.required<boolean>();
+  readonly info = input.required<Operations>();
   readonly time = input.required<(value: number) => string>();
-  protected readonly info = computed(() => operations(this.bar(), this.revised()));
   protected readonly state = computed(() => status(this.lens(), this.info()));
   protected readonly bracket = computed(
     () => this.lens() === 'Tracking' && this.shape() === 'Bracket',

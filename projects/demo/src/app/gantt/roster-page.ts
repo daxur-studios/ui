@@ -10,6 +10,7 @@ import {
   effect,
   inject,
   input,
+  output,
   ElementRef,
 } from '@angular/core';
 import { BreakpointObserver } from '@angular/cdk/layout';
@@ -46,6 +47,7 @@ const LEAD = 15;
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RosterPage {
+  readonly assignments = output<number>();
   readonly light = input(false);
   private readonly url = new ViewUrl();
   private readonly linked = this.url.mode === 'crew';

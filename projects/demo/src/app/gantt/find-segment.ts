@@ -1,5 +1,6 @@
 import type { TimelineHit, TimelineQuery } from '@daxur-studios/ui';
 import { clips, flights, tracks, fleet, type Segment, type Track } from './data';
+import { assigned } from './dispatch';
 import { DAY } from './time';
 
 /** Use the same fields in the local filter and the worldwide schedule search. */
@@ -11,6 +12,7 @@ export function matchesSegment(bar: Segment, row: Track, query: string) {
     bar.code,
     bar.label,
     bar.kind,
+    ...(bar.kind === 'leg' ? Object.values(assigned(bar)) : []),
     bar.kind === 'leg' ? (bar.positioning ? 'Positioning POS' : 'Customer') : '',
   ].some((value) => value.toLowerCase().replace(/\s/g, '').includes(query));
 }
@@ -20,10 +22,12 @@ export function seekSegment(
   q: TimelineQuery,
   video: boolean,
   edits: ReadonlyMap<string, Segment>,
+  legsOnly = false,
 ): TimelineHit | null {
   const term = q.text.toLowerCase().replace(/\s/g, '');
   const rows = video ? tracks : fleet;
   const matches = (bar: Segment) =>
+    (!legsOnly || bar.kind === 'leg') &&
     matchesSegment(
       bar,
       rows.find((r) => r.id === bar.row)!,
@@ -67,14 +71,18 @@ export function seekSegment(
       break;
     }
   }
-  return next
-    ? {
-        id: next.id,
-        row: next.row,
-        start: next.start,
-        end: next.end,
-        label: next.code + ' · ' + next.label,
-        cursor: JSON.stringify([next.start, next.id]),
-      }
-    : null;
+  if (!next) return null;
+  const member = legsOnly
+    ? (Object.values(assigned(next)).find((name) =>
+        name.toLowerCase().replace(/\s/g, '').includes(term),
+      ) ?? assigned(next).Captain)
+    : undefined;
+  return {
+    id: next.id,
+    row: member ?? next.row,
+    start: next.start,
+    end: next.end,
+    label: [next.code, next.label, member].filter(Boolean).join(' · '),
+    cursor: JSON.stringify([next.start, next.id]),
+  };
 }

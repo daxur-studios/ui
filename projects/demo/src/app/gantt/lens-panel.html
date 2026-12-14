@@ -51,6 +51,9 @@
     {{ revised() ? 'Reset' : 'Mock' }} DX 105 ETA
   </button>
 }
+@if (lens() === 'Crew') {
+  <button class="styles feed" (click)="assignments.emit()">Flight assignments</button>
+}
 @if (lens() !== 'Schedule') {
   <button
     class="issues"

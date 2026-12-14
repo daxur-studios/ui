@@ -1,4 +1,5 @@
-import { fleet, type Segment } from './data';
+import type { Segment } from './data';
+import type { Problem } from './dispatch';
 
 /** Presentation choices belong to this application. */
 export const LENSES = ['Schedule', 'Tracking', 'Tasks', 'Crew'] as const;
@@ -35,8 +36,6 @@ export function report(bar: Segment, offset: number) {
     : undefined;
 }
 
-/** Examples of upstream checks. No personal records or medical decisions in the UI. */
-const AIRCRAFT = new Map(fleet.map((row) => [row.id, row.group]));
 /** A completed checklist contains every item. */
 export const TASKS = ['Briefing', 'Load sheet', 'Dispatch release', 'Boarding'];
 /** Sample outstanding items supplied by the operations desk. */
@@ -51,24 +50,20 @@ const PENDING = new Map([
   ['DX 910', ['Briefing']],
 ]);
 /** A mock result with only the information needed at the dispatch desk. */
-export function operations(bar: Segment, revised: boolean) {
+export function operations(bar: Segment, revised: boolean, issues: Problem[] = []) {
   const estimate =
     revised && bar.id === 'DX 105' && bar.report
       ? { ...bar.report, end: bar.report.end - RECOVERY }
       : bar.report;
   const delta = estimate ? Math.round(estimate.end - bar.end) : null;
   const pending = PENDING.get(bar.code) ?? [];
-  const pairing = bar.code === 'DX 105' || bar.code === 'DX 612';
-  const type = AIRCRAFT.get(bar.row);
-  const qualification =
-    (bar.code === 'DX 220' && type === 'A321') || (bar.code === 'DX 406' && type === 'A320');
-  return { estimate, delta, pending, pairing, qualification, type };
+  return { estimate, delta, pending, issues };
 }
 export type Operations = ReturnType<typeof operations>;
 
 /** Keep compact text equivalent to the symbol and colour. */
 export function status(lens: Lens, info: Operations) {
-  const { delta, pending, pairing, qualification, type } = info;
+  const { delta, pending, issues } = info;
   switch (lens) {
     case 'Tasks':
       return {
@@ -77,8 +72,13 @@ export function status(lens: Lens, info: Operations) {
         text: pending.length ? pending.length + ' open' : 'All done',
       };
     case 'Crew':
-      if (pairing) return { tone: 'alert', icon: 'pair', text: 'Pairing' };
-      if (qualification) return { tone: 'alert', icon: 'badge', text: type + ' rating' };
+      if (issues.length) {
+        const icon = issues[0].kind;
+        const text = { pair: 'Pairing', badge: 'Rating', busy: 'Overlap', shift: 'Off shift' }[
+          icon
+        ];
+        return { tone: 'alert', icon, text };
+      }
       return { tone: 'ok', icon: 'check', text: 'Cleared' };
     default:
       if (delta === null) return { tone: 'quiet', icon: 'empty', text: 'No report' };

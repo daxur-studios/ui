@@ -14,6 +14,7 @@ export class LensPanel {
   readonly summary = input(false);
   readonly selectedOnly = input(false);
   readonly lens = input.required<Lens>();
+  readonly assignments = output<void>();
   readonly choose = output<Lens>();
   readonly shape = model.required<Style>();
   readonly attention = model.required<boolean>();

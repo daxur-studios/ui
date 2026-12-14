@@ -48,6 +48,57 @@ const nextSeed = (id, text, narration) => async (page, demo) => {
 };
 export const pages = {
   ...gamePages,
+  'gantt-assignments': {
+    route: '/gantt',
+    intro: 'Follow the Amsterdam return flight, leaving at eight thirty on the first row.',
+    async action(page, demo) {
+      const button = (name) => page.getByRole('button', { name, exact: true });
+      const flight = page.locator('[data-id="DX 105"]');
+      const visible = (target) => () => target.waitFor();
+      await demo.click(button('Crew'), {
+        id: 'flags',
+        narration:
+          'The crew view flags a pairing problem on that flight. The flight just before it is clear.',
+        ready: visible(flight.filter({ hasText: 'Pairing' })),
+      });
+      await demo.click(flight, {
+        id: 'pair',
+        narration: 'Ada and Sam are assigned together. We can change either seat.',
+        ready: visible(page.getByRole('dialog').filter({ hasText: 'Ada Ross · Sam Dale' })),
+      });
+      const ben = page.getByRole('button', { name: /Ben Lee Available/ });
+      await demo.click(button('Change crew'), {
+        id: 'compare',
+        narration:
+          'The outline shows our flight. Solid blocks show other bookings. Ben has a gap between his two flights.',
+        ready: visible(ben),
+      });
+      await demo.click(ben, {
+        id: 'draft',
+        narration:
+          'Choosing Ben clears the warning. We can still cancel before applying the change.',
+        ready: visible(page.getByText('Schedule checks passed', { exact: true })),
+      });
+      await demo.click(button('Apply assignment'), {
+        id: 'apply',
+        narration: 'The Amsterdam flight now passes the checks in this sample schedule.',
+        ready: visible(flight.filter({ hasText: 'Cleared' })),
+      });
+      const booking = page.locator('[data-id="First officer/DX 105"]');
+      await demo.click(button('Flight assignments'), {
+        id: 'team',
+        narration:
+          'Now the rows are people. Ben is on the second row, with the return flight between his other two bookings.',
+        ready: visible(booking),
+      });
+      await demo.click(page.getByRole('button', { name: /Undo/ }), {
+        id: 'undo',
+        narration:
+          'Undo removes the flight from Ben’s row and restores the pairing warning on Ada’s row.',
+        ready: visible(page.locator('[data-id="Captain/DX 105"] .issue')),
+      });
+    },
+  },
   'gantt-crewing': {
     route: '/gantt',
     intro:

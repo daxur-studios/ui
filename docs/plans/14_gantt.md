@@ -30,4 +30,7 @@ Give apps control of the data, time unit, appearance, validation and persistence
 - [x] Check large stacked layouts against a direct scan and exercise the paged roster.
 - [x] Page remote activities with bounded caching and search unloaded dates and rows from the keyboard.
 - [x] Measure sustained two-axis scrolling, retained memory and distant activity search on the 5,000-person sample roster in the production build.
+- [x] Link flight edits to a dispatch team chart, review availability and replace either crew member with undo.
+- [x] Ship [one adoption guide](../../projects/ui/GANTT.md) for Angular screens sharing calendar rulers, bar styles, editing and search.
+- [ ] Preview a crew clash before a flight move commits and allow users to review alternative assignments.
 - [ ] Profile the occasional slow frames during rapid week-view pans and check longer sessions with remote activity data.

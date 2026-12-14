@@ -1,0 +1,34 @@
+.issue {
+  --ui-tone: var(--ui-gantt-guide);
+}
+.filter button[aria-pressed='true'] {
+  color: var(--ui-gold);
+  outline: var(--ui-rule);
+}
+.member span,
+.activity span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.activity b {
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .filter label {
+    flex: 1;
+    min-width: 0;
+  }
+  .tools {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+  }
+  .tools .group:has(.day) {
+    grid-column: 1/-1;
+    grid-row: 1;
+    justify-content: space-between;
+  }
+  ui-gantt {
+    --ui-gantt-padding: var(--ui-radius);
+  }
+}

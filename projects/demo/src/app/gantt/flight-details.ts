@@ -1,4 +1,5 @@
 import { Component, ChangeDetectionStrategy, input, computed } from '@angular/core';
+import type { Pair } from './dispatch';
 import { TASKS, status, type Lens, type Operations } from './operations';
 
 /** Expose every status in text even when only a marker fits. */
@@ -9,6 +10,7 @@ import { TASKS, status, type Lens, type Operations } from './operations';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FlightDetails {
+  readonly pair = input.required<Pair>();
   readonly info = input.required<Operations>();
   readonly time = input.required<(n: number) => string>();
   readonly lens = input.required<Lens>();

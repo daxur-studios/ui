@@ -1,0 +1,71 @@
+@let frameTimes = frame();
+<header>
+  {{ date(leg().start) }} · {{ time(leg().start) }} – {{ time(leg().end) }} UTC · Demo team
+</header>
+<div class="seats" role="group" aria-label="Seat to replace">
+  @for (seat of seats; track seat) {
+    <button [attr.aria-pressed]="role() === seat" (click)="choose(seat)">
+      <small>{{ seat }}</small
+      ><b>{{ pair()[seat] }}</b>
+    </button>
+  }
+</div>
+<div role="status">
+  @for (issue of problems(); track $index) {
+    <div class="alert">{{ issue.role ? issue.role + ' · ' : '' }}{{ issue.text }}</div>
+  } @empty {
+    Schedule checks passed
+  }
+</div>
+<input
+  type="search"
+  aria-label="Filter candidates"
+  placeholder="Find a {{ role().toLowerCase() }}"
+  [value]="query()"
+  (input)="query.set($any($event.target).value)"
+/>
+<div class="key">
+  <span>{{ time(frameTimes.from) }} – {{ time(frameTimes.to) }}</span> <span>Outline · flight</span
+  ><span>Solid · busy</span>
+</div>
+<div class="options" role="group" aria-label="Candidates">
+  @for (candidate of options(); track candidate.p.id) {
+    <button
+      [disabled]="!!candidate.reason"
+      [attr.aria-pressed]="pair()[role()] === candidate.p.id"
+      (click)="pair.set(candidate.pair)"
+    >
+      <span
+        ><b>{{ candidate.p.label }}</b>
+        <small>{{
+          candidate.reason ?? (pair()[role()] === candidate.p.id ? 'Selected' : 'Available')
+        }}</small></span
+      >
+      <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+        <rect
+          class="shift"
+          [attr.x]="candidate.shift.x"
+          [attr.width]="candidate.shift.width"
+          y="5"
+          height="10"
+        />
+        @for (block of candidate.blocks; track $index) {
+          <rect [attr.x]="block.x" [attr.width]="block.width" y="5" height="10" />
+        }
+        <rect
+          class="target"
+          [attr.x]="frameTimes.target.x"
+          [attr.width]="frameTimes.target.width"
+          y="2"
+          height="16"
+          rx="2"
+        />
+      </svg>
+    </button>
+  } @empty {
+    <p>No matching crew</p>
+  }
+</div>
+<button class="apply" [disabled]="!changed() || !!problems().length" (click)="save.emit(pair())">
+  Apply assignment
+</button>

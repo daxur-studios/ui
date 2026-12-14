@@ -20,14 +20,12 @@
 </div>
 <div [class.active]="lens() === 'Crew'">
   <b>Crew</b>
-  @if (op.pairing) {
-    <span class="alert">Pairing restriction</span>
-    <p>Review the pairing and reassign one crew member.</p>
-  } @else if (op.qualification) {
-    <span class="alert">Missing {{ op.type }} qualification</span>
-    <p>Assign a crew member rated for this aircraft.</p>
-  } @else {
+  @if (!op.issues.length) {
     <span>Cleared</span>
   }
+  @for (issue of op.issues; track $index) {
+    <p class="alert">{{ issue.role ? issue.role + ' · ' : '' }}{{ issue.text }}</p>
+  }
+  <p>{{ pair().Captain }} · {{ pair()['First officer'] }}</p>
 </div>
 <small>Simulated reports · UTC</small>
