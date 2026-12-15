@@ -3,6 +3,11 @@ import { HomePage } from './home/home-page';
 
 export const routes: Routes = [
   { path: '', component: HomePage },
+  {
+    path: 'gantt/private',
+    title: 'Forward planning · Airside',
+    loadComponent: () => import('./gantt/private-page').then((m) => m.PrivatePage),
+  },
   { path: 'gantt', loadComponent: () => import('./gantt/gantt-page').then((m) => m.GanttPage) },
   { path: 'game/:skin', loadComponent: () => import('./game/game').then((m) => m.GamePage) },
   {

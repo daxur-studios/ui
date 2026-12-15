@@ -12,12 +12,43 @@
 
 | Screen | Rows and bars | Start with |
 | --- | --- | --- |
+| Small fleet forward planning | Unassigned requests, aircraft holds and crew days on one ruler | [Separate access, duty and assignment](#separate-access-duty-and-assignment). |
 | Fleet or equipment planner | One resource per row, one bar per booking | Starter below. Validate dependencies, block double bookings and [check aircraft continuity](#check-aircraft-continuity). |
 | People and assignments | One person per row, one bar per assignment | Use a unique assignment ID for each occurrence and retain the shared booking ID. Derive both screens from the same records and [preview crew positioning](#preview-crew-positioning). |
 | Large read-only roster | People with overlapping duties, standby and travel | Omit edit flags. Stack overlaps. Use the paging and Find recipe below. |
 | Day, week or month calendar | Resources with appointments or daily counts | Use a UTC ruler, zoom and a date jump. For summaries, drill into the day on activation. |
 | Capacity and workload | Per-resource bookings and closures | [Pin a range and report continuous gaps](#report-capacity-for-a-planning-range). |
 | Video or audio timeline | Tracks with clips | Use integer frames, numeric ticks and a timecode formatter. Allow overlaps. Enable edge snapping. |
+
+### Separate access, duty and assignment
+
+The source demo at `/gantt/private` uses `private-plan.ts` and `private-page.*` in the demo Gantt folder. Use one UTC day as the chart unit for daily summaries. Preserve exact start and end times on each leg. Keep trip IDs stable when a request moves to a tail, and use a separate person and date key for each crew summary. Open the trip or day on activation.
+
+1. Store trip access and aircraft permissions separately. Check both before offering a jet, then check the party fits and the aircraft is free for the intended interval. The demo holds whole dates including nights away. Define that policy in the host.
+2. Keep availability, duty and individual seat assignments distinct. An empty diary may mean unknown coverage. Resolve a person's coverage for each date, then check the duty type, time bounds and other assignments. Never infer that a standby period is a flight assignment.
+3. Edit copies. List every affected booking before accepting a change, including bookings outside the viewport. Reject invalid ranges as a whole. The example uses local undo. In a shared application use [draft recovery](#keep-drafts-safe-during-refresh) and apply authoritative checks before confirming any change.
+
+#### Access windows and flying hours
+
+Open **Access & hours** on the private planner. The fictional policies live in the host. Confirm the dates, accounting rules and authority to override a hold with the product team before adopting any of them.
+
+- **Owner reservation** protects whole days before an itinerary exists. Shorten or remove it before booking the owner trip. There is no automatic conversion. A hold cannot displace an existing trip.
+- **Charter release** permits an otherwise eligible booking. Check every date through the return, including any day between legs. Draw a dashed window only where the aircraft is free. Keep the full release in the editor so a swap reveals the newly available days. A confirmed trip blocks removal of any release day it needs.
+- **Fractional allowance** is per member across aircraft. In this example enter a whole-hour limit for the four weeks. Subtract scheduled leg minutes on aircraft-assigned trips. Skip unassigned requests and ground time. Exclude the edited trip by ID before previewing the new debit. Recompute from the accepted plan on a swap, unassignment or undo. Production billing, actual flight times and carry-over need their own authority.
+
+Review all changes together, including offscreen trips. Present the trip IDs and reasons before saving. Reject the whole edit on any conflict. The example uses local state and resets on reload.
+
+#### Using Angular Material in a host
+
+Keep the existing Material theme and buttons in the host toolbar and dialogs. For an app already using Material, import its button module in the screen, keep the handlers and disabled bindings, and use the button variants already supported by that app. For example, a host using attribute directives can write:
+
+```html
+<button type="button" mat-button [disabled]="!history().length" (click)="undo()">Undo</button>
+<button type="button" mat-stroked-button (click)="terms()">Access &amp; hours</button>
+<button type="button" mat-flat-button (click)="create()">+ New trip</button>
+```
+
+These handlers are specific to the example. The demo itself styles native buttons with Material-like shapes and maps primary, on-primary and outline tokens where available. Skip its button CSS when using actual Material components. Keep interactive actions outside the chart's bar template, which already sits inside a button. Use the chart's activation event to open the host inspector.
 
 Calendar here means a **linear schedule**. A month grid of date cells, recurrence editor and date picker are separate UI work. The package draws the viewport, SVG links, selection, drag previews and optional comparison ranges. Toolbars, saved views, dialogs, crew rules and searches in the demo belong to the application.
 

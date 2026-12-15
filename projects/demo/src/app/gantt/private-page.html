@@ -1,0 +1,395 @@
+<main [class.light]="light()">
+  <nav>
+    <a routerLink="/">Airside</a>
+    <span>Private aviation</span>
+    <a routerLink="/gantt">Operations demo ↗</a>
+    <button class="text" (click)="light.set(!light())">
+      {{ light() ? 'Dark' : 'Light' }} mode
+    </button>
+  </nav>
+  <section>
+    <header>
+      <div>
+        <small>FARNBOROUGH · FAB &nbsp; / &nbsp; MARCH 2027 &nbsp; / &nbsp; UTC</small>
+        <h1>Forward planning</h1>
+      </div>
+      <div class="actions">
+        <button class="text" [disabled]="!history().length" (click)="undo()">Undo</button>
+        <button (click)="terms()">Access &amp; hours</button>
+        <button class="primary" (click)="create()">+ New trip</button>
+      </div>
+    </header>
+    <div class="strip">
+      <div class="actions">
+        <button
+          aria-label="Previous dates"
+          class="date-step"
+          [disabled]="start() <= 0"
+          (click)="pan(first() - count())"
+        >
+          ‹
+        </button>
+        <b>{{ name(first()) }} – {{ name(first() + count() - 1) }}</b>
+        <button
+          aria-label="Next dates"
+          class="date-step"
+          [disabled]="start() >= maxStart()"
+          (click)="pan(first() + count())"
+        >
+          ›
+        </button>
+      </div>
+      <div class="totals">
+        4 weeks &nbsp; / &nbsp; 3 jets &nbsp; / &nbsp; {{ openRequests().length }} awaiting aircraft
+        &nbsp; / &nbsp; {{ missing() }} open crew seats
+      </div>
+    </div>
+    <div class="board" #board>
+      <ui-gantt
+        [rows]="rows"
+        [bars]="cells()"
+        [scale]="scale()"
+        [tick]="1"
+        [start]="start()"
+        (startChange)="pan($event)"
+        [formatTime]="name"
+        [describeBar]="describe"
+        [sidebarWidth]="sidebar()"
+        sidebarTitle="Daily overview"
+        [laneHeight]="66"
+        [style.--ui-gantt-height]="48 + 66 * lanes() + 'px'"
+        [barTemplate]="summary"
+        [rowTemplate]="resource"
+        (activate)="open($event)"
+      />
+    </div>
+    <footer>
+      <span role="status">{{ notice() }}</span>
+      <span>Daily holds · Select for exact times · Fictional plan resets on reload</span>
+    </footer>
+  </section>
+  <ng-template #resource let-row>
+    <span class="stack"
+      ><b>{{ row.label }}</b
+      ><span>{{ row.detail }}</span></span
+    >
+  </ng-template>
+  <ng-template #summary let-cell let-w="width">
+    <span
+      class="stack cell"
+      [class.trip]="cell.trip"
+      [class.hold]="cell.policy === 'owner'"
+      [class.release]="cell.policy === 'charter'"
+      [class.assigned]="cell.kind === 'assigned'"
+      [class.quiet]="cell.kind === 'quiet'"
+      [class.warn]="cell.warn"
+    >
+      <b>{{ cell.label }}</b
+      ><span>{{
+        cell.trip && w < 150 ? cell.detail.replaceAll(' → ', '→').replace(' · ', ' ') : cell.detail
+      }}</span>
+    </span>
+  </ng-template>
+
+  <dialog #editor aria-labelledby="sheet" (close)="edit.set(null)" (input)="issues.set([])">
+    @if (edit(); as e) {
+      @switch (e.kind) {
+        @case ('terms') {
+          <small>MARCH 2027 · UTC · WHOLE DAYS</small>
+          <h2 id="sheet">Access &amp; hours</h2>
+          @for (key of policyKeys; track key) {
+            @let policy = policies[key];
+            @let periods = e.windows[key];
+            <section class="terms" [attr.aria-label]="policy.label">
+              <div class="line">
+                <h3>{{ policy.label }} · {{ policy.tail }}</h3>
+                <button
+                  class="text"
+                  (click)="periods.push({ first: date(first()), last: date(first()) })"
+                >
+                  + Add dates
+                </button>
+              </div>
+              <p>
+                {{
+                  key === 'owner'
+                    ? 'Hold dates before the itinerary is known. Shorten or remove a hold to book a trip.'
+                    : 'Charter trips need a release for every day away. Members can still book this jet.'
+                }}
+              </p>
+              @for (period of periods; track period; let i = $index) {
+                <div
+                  class="fields period"
+                  role="group"
+                  [attr.aria-label]="policy.label + ' · Range ' + (i + 1)"
+                >
+                  <label
+                    >From<input
+                      type="date"
+                      [min]="date(0)"
+                      [max]="lastDay"
+                      [(ngModel)]="period.first"
+                  /></label>
+                  <label
+                    >Through<input
+                      type="date"
+                      [min]="period.first"
+                      [max]="lastDay"
+                      [(ngModel)]="period.last"
+                  /></label>
+                  <button class="text" (click)="periods.splice(i, 1)">Remove</button>
+                </div>
+              } @empty {
+                <p>{{ key === 'owner' ? 'No dates reserved.' : 'Closed to charter all month.' }}</p>
+              }
+            </section>
+          }
+          <section class="terms" aria-label="Fractional allowances">
+            <h3>Fractional flying hours</h3>
+            <p>Only legs with an aircraft count. Time between flights is free.</p>
+            @for (member of e.members; track member.name) {
+              @let ledger = balance(plan(), member);
+              <div class="line ledger">
+                <label
+                  >{{ member.name }} · Hours<input
+                    type="number"
+                    min="0"
+                    step="1"
+                    [(ngModel)]="member.hours"
+                /></label>
+                <div class="stack">
+                  <b
+                    >{{ duration(ledger.used) }} booked
+                    @if (member.hours != null && member.hours % 1 === 0 && ledger.left >= 0) {
+                      · {{ duration(ledger.left) }} left
+                    }
+                  </b>
+                  <span>
+                    @for (trip of ledger.trips; track trip.id) {
+                      {{ $first ? '' : ' / ' }}{{ trip.id }} · {{ duration(flyingMinutes(trip)) }}
+                    } @empty {
+                      No bookings
+                    }
+                  </span>
+                </div>
+              </div>
+            }
+          </section>
+        }
+        @case ('trip') {
+          @let trip = e.trip;
+          @let flight = trip.legs[e.index];
+          <small
+            >TRIP {{ trip.id }} · {{ trip.service }} · {{ trip.guests }}
+            {{ trip.guests === 1 ? 'guest' : 'guests' }}</small
+          >
+          <h2 id="sheet">{{ trip.legs[0].route }}{{ trip.legs.length > 1 ? ' → FAB' : '' }}</h2>
+          <p>Aircraft held for the whole trip, including days away.</p>
+          @if (trip.service === 'Fractional') {
+            @let b = budget(trip);
+            <div class="budget" aria-live="polite">
+              <b>{{ trip.member }} · {{ duration(b.cost) }} flying</b>
+              <span
+                >{{ duration(b.before) }} without this trip ·
+                {{
+                  b.after < 0
+                    ? duration(-b.after) + ' short'
+                    : duration(b.after) + ' left if assigned'
+                }}</span
+              >
+            </div>
+          }
+          <div class="choices" role="group" aria-label="Aircraft">
+            @for (jet of jets; track jet.id) {
+              @let issue = aircraftIssue(plan(), trip, jet);
+              <button
+                [disabled]="!!issue"
+                [attr.aria-pressed]="trip.tail === jet.id"
+                (click)="trip.tail = jet.id"
+              >
+                <b>{{ jet.id }} · {{ jet.seats }} seats</b
+                ><span>{{ issue || (trip.tail === jet.id ? 'Selected' : 'Available') }}</span>
+              </button>
+            }
+            <button [attr.aria-pressed]="!trip.tail" (click)="trip.tail = ''">Unassigned</button>
+          </div>
+          <h3>Crew by leg</h3>
+          <div class="actions">
+            @for (l of trip.legs; track l.day) {
+              <button [attr.aria-pressed]="e.index === $index" (click)="e.index = $index">
+                {{ l.route }} · {{ name(l.day) }}
+              </button>
+            }
+          </div>
+          <p>{{ flight.from }}–{{ flight.to }} UTC · Select a name to assign or remove it.</p>
+          @for (role of roles; track role) {
+            <h4>{{ role }} · {{ flight.seats[role] || 'Open' }}</h4>
+            <div class="choices">
+              @for (person of people; track person.id) {
+                @if (person.detail === role) {
+                  @let issue = crewIssue(plan(), person, trip, flight);
+                  @let selected = flight.seats[role] === person.id;
+                  <button
+                    [disabled]="!!issue && !selected"
+                    [attr.aria-pressed]="selected"
+                    (click)="flight.seats[role] = selected ? '' : person.id"
+                  >
+                    <b>{{ person.label }}</b
+                    ><span>{{ selected ? 'Assigned' : issue || 'Available' }}</span>
+                  </button>
+                }
+              }
+            </div>
+          }
+        }
+        @case ('roster') {
+          <small>{{ e.person.detail }} · {{ name(e.day) }} · UTC</small>
+          <h2 id="sheet">{{ e.person.label }}</h2>
+          <div class="actions">
+            <button
+              [attr.aria-pressed]="e.mode === 'duty'"
+              (click)="e.mode = 'duty'; issues.set([])"
+            >
+              Daily duty
+            </button>
+            <button
+              [attr.aria-pressed]="e.mode === 'range'"
+              (click)="e.mode = 'range'; issues.set([])"
+            >
+              Availability range
+            </button>
+          </div>
+          @if (e.mode === 'range') {
+            <p>Set availability for these dates inclusive. Duties stay in place.</p>
+            <div class="fields">
+              <label
+                >From<input type="date" [min]="date(0)" [max]="lastDay" [(ngModel)]="e.first"
+              /></label>
+              <label
+                >Through<input type="date" [min]="e.first" [max]="lastDay" [(ngModel)]="e.last"
+              /></label>
+            </div>
+            <label
+              >Coverage<select [(ngModel)]="e.row.coverage">
+                @for (item of coverage; track item) {
+                  <option>{{ item }}</option>
+                }
+              </select></label
+            >
+          } @else {
+            <p>
+              {{ plan().roster[e.person.id][e.day].coverage }} · Assign flights separately on the
+              trip.
+            </p>
+            <label
+              >Duty type<select [(ngModel)]="e.row.duty">
+                @for (item of activities; track item) {
+                  <option>{{ item }}</option>
+                }
+              </select></label
+            >
+            @if (e.row.duty !== 'Day off' && e.row.duty !== 'No duty') {
+              <div class="fields">
+                <label>Starts<input type="time" [(ngModel)]="e.row.from" /></label>
+                <label>Ends<input type="time" [(ngModel)]="e.row.to" /></label>
+              </div>
+            }
+          }
+        }
+        @case ('request') {
+          @let f = e.fields;
+          <small>FARNBOROUGH · MARCH 2027 · UTC</small>
+          <h2 id="sheet">New trip</h2>
+          <p>Request a trip now. Choose the aircraft and crew later.</p>
+          <div class="fields">
+            <label
+              >Access<select [(ngModel)]="f.service">
+                @for (item of services; track item) {
+                  <option>{{ item }}</option>
+                }
+              </select></label
+            >
+            <label
+              >Destination<select [(ngModel)]="f.destination">
+                @for (item of destinations; track item) {
+                  <option>{{ item }}</option>
+                }
+              </select></label
+            >
+          </div>
+          @if (f.service === 'Fractional') {
+            <label
+              >Membership<select [(ngModel)]="f.member">
+                @for (m of plan().members; track m.name) {
+                  <option [value]="m.name">
+                    {{ m.name }} · {{ duration(balance(plan(), m).left) }} left
+                  </option>
+                }
+              </select></label
+            >
+            <p>Requesting a trip uses no hours until you assign an aircraft.</p>
+          }
+          <label>Guests<input type="number" min="1" [(ngModel)]="f.guests" /></label>
+          <label
+            >Outbound from FAB<input
+              type="date"
+              [min]="date(0)"
+              [max]="lastDay"
+              [(ngModel)]="f.departure"
+          /></label>
+          <div class="fields">
+            <label>Departure<input type="time" [(ngModel)]="f.from" /></label>
+            <label>Arrival<input type="time" [(ngModel)]="f.to" /></label>
+          </div>
+          <label
+            >Return to FAB (optional)<input
+              type="date"
+              [min]="f.departure"
+              [max]="lastDay"
+              [(ngModel)]="f.returnDay"
+          /></label>
+          @if (f.returnDay) {
+            <div class="fields">
+              <label>Return departure<input type="time" [(ngModel)]="f.backFrom" /></label>
+              <label>Return arrival<input type="time" [(ngModel)]="f.backTo" /></label>
+            </div>
+          }
+        }
+      }
+      @let messages =
+        e.kind === 'terms'
+          ? review(e).issues
+          : e.kind === 'roster'
+            ? previewRoster(e).issues
+            : issues();
+      <footer>
+        @if (messages.length) {
+          <div role="alert">
+            No changes applied.
+            @for (reason of messages; track reason) {
+              <div>{{ reason }}</div>
+            }
+          </div>
+        }
+        <button class="text" (click)="editor.close()">Cancel</button>
+        <button
+          class="primary"
+          [disabled]="(e.kind === 'roster' || e.kind === 'terms') && !!messages.length"
+          (click)="save(e)"
+        >
+          {{
+            e.kind === 'terms'
+              ? 'Save access'
+              : e.kind === 'request'
+                ? 'Create request'
+                : e.kind === 'trip'
+                  ? 'Save trip'
+                  : e.mode === 'range'
+                    ? 'Save availability'
+                    : 'Save duty'
+          }}
+        </button>
+      </footer>
+    }
+  </dialog>
+</main>

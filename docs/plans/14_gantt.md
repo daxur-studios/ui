@@ -105,18 +105,22 @@ Use [Check continuity](http://daxur-studios-ui.localhost:4200/gantt?continuity=1
 
 ### Flight planning presentation
 
-**Open the film first.** Use the individual clips for questions. The proposed design separates browsing, trying changes locally, and confirming a checked proposal. Ask the team which changes should be blocked, which deserve a warning and who should decide.
+**Open the film first.** The first two chapters take opposite paths from the same private fleet schedule. Chapter three switches to a separate operations example. Use the individual clips for questions. The proposed design separates browsing, trying changes locally, and confirming a checked proposal. Ask the team which changes should be blocked, which deserve a warning and who should decide.
 
 | Chapter | What to show live | Decision |
 | --- | --- | --- |
-| 1. [Trip legs and handling](http://daxur-studios-ui.localhost:4200/gantt?q=G-AX02&handling=1) | Purple POS is an empty ferry, blue carries passengers. Inspect the departures marked FBO and ICAO. | Same airport and two handlers in London. Different airports on the handling requests in Paris. Should either require confirmation? |
-| 2. [Standby to flight](http://daxur-studios-ui.localhost:4200/gantt?view=assignments&period=week&standby=1&t=0) | Open Robin Shaw's Sunday standby, preview DX 105 and apply. Return to Week. | Did only Sunday change? Can the planner distinguish free time from eligibility? |
-| 3. [Crew positioning](http://daxur-studios-ui.localhost:4200/gantt?view=assignments&q=Ada&locations=1&t=360) | Open DX 105 and **Find cover on board**. Compare Noor, Robin and Ben. | Should a transfer require a confirmed booking before assignment? |
-| 4. [Trial move](http://daxur-studios-ui.localhost:4200/gantt) | Select DX 304 and DX 305. Move together to G-AX04 at 09:45 and 11:57. Switch to Crew. Undo once. | Can the same people operate the new aircraft in the sample? Both legs flag missing ratings. |
-| 5. [Aircraft continuity](http://daxur-studios-ui.localhost:4200/gantt?continuity=1) | Move only DX 304 to G-AX04 at 09:45. Check the missing Dublin to London and London to Paris flights. Cancel. | Should a planner be able to add an unbooked ferry to the same draft? |
-| 6. [Crew review](http://daxur-studios-ui.localhost:4200/gantt?review=1) | Move DX 105 to 07:50. Compare the existing pairing restriction with the new overlap. Choose Ada and Ben. | What must be resolved before applying the time and crew together? |
-| 7. [Calendar and capacity](#calendar-and-capacity) | Compare total free time with the longest usable gap. | Can a 15-minute check fit? |
-| 8. [Recovery](#schedule-changes-during-review) | Simulate an update during the drag. Compare, apply, then undo. | Whose change is reversed? |
+| 1. [Private fleet](#advance-planning) | Move Geneva to the smaller shared aircraft, then book the Paris charter. | Can we reserve the aircraft before assigning pilots? |
+| 2. [Access and hours](#commercial-planning) | Restart from the original schedule. Check the owner hold and member hours. Withdraw the release before booking Paris. | What makes an empty aircraft available for charter? |
+| 3. [Trip legs and handling](http://daxur-studios-ui.localhost:4200/gantt?q=G-AX02&handling=1) | Purple POS is an empty ferry, blue carries passengers. Inspect the departures marked FBO and ICAO. | Same airport and two handlers in London. Different airports on the handling requests in Paris. Should either require confirmation? |
+| 4. [Standby to flight](http://daxur-studios-ui.localhost:4200/gantt?view=assignments&period=week&standby=1&t=0) | Open Robin Shaw's Sunday standby, preview DX 105 and apply. Return to Week. | Did only Sunday change? Can the planner distinguish free time from eligibility? |
+| 5. [Crew positioning](http://daxur-studios-ui.localhost:4200/gantt?view=assignments&q=Ada&locations=1&t=360) | Open DX 105 and **Find cover on board**. Compare Noor, Robin and Ben. | Should a transfer require a confirmed booking before assignment? |
+| 6. [Trial move](http://daxur-studios-ui.localhost:4200/gantt) | Select DX 304 and DX 305. Move together to G-AX04 at 09:45 and 11:57. Switch to Crew. Undo once. | Can the same people operate the new aircraft in the sample? Both legs flag missing ratings. |
+| 7. [Aircraft continuity](http://daxur-studios-ui.localhost:4200/gantt?continuity=1) | Move only DX 304 to G-AX04 at 09:45. Check the missing Dublin to London and London to Paris flights. Cancel. | Should a planner be able to add an unbooked ferry to the same draft? |
+| 8. [Compare two schedules](#compare-schedules-and-plan-ferries) | Keep the later departure in A. Add a crewed ferry to Edinburgh in B. Apply B and undo. | What does the extra flight fix? |
+| 9. [Ranked alternatives](#ranked-flight-alternatives) | Delay the Paris round trip. Compare 250 extra flying minutes with 80. | What else should a planner check before picking an option? |
+| 10. [Crew review](http://daxur-studios-ui.localhost:4200/gantt?review=1) | Move DX 105 to 07:50. Compare the existing pairing restriction with the new overlap. Choose Ada and Ben. | What must be resolved before applying the time and crew together? |
+| 11. [Calendar and capacity](#calendar-and-capacity) | Compare total free time with the longest usable gap. | Can a 15-minute check fit? |
+| 12. [Recovery](#schedule-changes-during-review) | Simulate an update during the drag. Compare, apply, then undo. | Whose change is reversed? |
 
 **For questions** — `gantt-standby` opens Maya’s duty and Alex’s on-call week on the separate sample roster. `gantt-grid` compares crew by flight. `gantt-assignments` replaces one seat. `gantt-lenses` compares forecasts, tasks and crew. `gantt-crewing` finds a person in the roster. `gantt-filters`, `gantt-rows` and `gantt` show selection across filters, grouping, linked moves, blocked slots and the media timeline. Earlier tours use screenshot steps. For keyboard-only use, demonstrate [Find and focus](#keyboard-planning) live.
 
@@ -125,11 +129,19 @@ Use [Check continuity](http://daxur-studios-ui.localhost:4200/gantt?continuity=1
 **Regenerate locally** — With the [guided recorder](#local-recorder-package) configured and the shared host ready, start the page runner directly. Only the continuous recording of each chapter runs exclusively. The runner queues speech preparation and offline encoding separately as shared GPU jobs. Record any missing optional clips by passing their keys to the same runner. Only assemble after all requested recordings succeed and you verify the latest clips belong together. The [assembler](../../demos/flight-briefing.mjs) uses the latest successful guided clips, the existing Sharp installation, and FFmpeg for title cards, fades, chapters and optional English subtitles. Each `artifacts/videos/flight-briefing/run-*/presentation` folder works offline. Share only the reviewed presentation folder or its MP4. Keep local diagnostics and paths out of the handoff.
 
 ```sh
-node demos/record-pages.mjs gantt-handoffs gantt-cover gantt-positioning gantt-sandbox gantt-continuity gantt-review gantt-calendar gantt-recovery
+node demos/record-pages.mjs gantt-private gantt-access gantt-handoffs gantt-cover gantt-positioning gantt-sandbox gantt-continuity gantt-options gantt-ranked gantt-review gantt-calendar gantt-recovery
 ae queue run --parallel --gpu --label UI-flight-briefing -- node demos/flight-briefing.mjs
 ```
 
-[Recording evidence](../runbook/14_gantt.md#2026-12-14--flight-planning-presentation)
+For a smaller single file, use Daxur CLI on the assembled film. Keep the H.264 original for players without HEVC support. From the generated run folder, run the following through the machine queue. The second command copies the compressed picture and retains the original narration, English captions and chapter markers without another encode.
+
+```powershell
+$env:FFMPEG_BIN = (Get-Command ffmpeg.exe).Source
+ae queue run --parallel --gpu --label "UI-flight-briefing compression" -- daxur.cmd compress presentation/flight-planning.mp4
+ffmpeg -i presentation/flight-planning.min.mp4 -i presentation/flight-planning.mp4 -map 0:v:0 -map 1:a:0 -map 1:s:0 -map_chapters 1 -map_metadata 1 -c copy -tag:v hvc1 -movflags +faststart flight-planning.mp4
+```
+
+[Recording evidence](../runbook/14_gantt.md#2026-12-14--flight-planning-presentation) · [12-chapter export and compression](../runbook/14_gantt.md#2026-12-15--flight-briefing-compression)
 
 ### Calendar and capacity
 
@@ -256,11 +268,22 @@ Keep gestures, packing, rendering, focus and typed proposals in the library. A r
 
 ## Advance planning
 
-Proposed flight demo, subject to planner feedback. Trips and crew coverage can be planned independently and in either order. Keep these records in the demo host.
+The [small private fleet](http://daxur-studios-ui.localhost:4200/gantt/private) exercise covers 1–28 March 2027 at one fictional Farnborough base. Plan trips and crew coverage independently in either order. Three aircraft illustrate sole ownership, a fractional pool and one-off charter access. These permissions, timings, registration labels and capacities are invented. Keep them in the demo host.
 
-- [ ] Create a future trip with ordered legs and visible open seats. Show it before anyone is assigned, without simulated live tracking.
-- [ ] Set a person's availability for a date range. Show dated duty types and times within that range, including exceptions such as training. Keep available, standby, unavailable and unknown distinguishable.
-- [ ] Open a week, inspect a day and assign a person to one leg. Show remaining open seats and any conflicts in both crew and trip views. A duty can exist with no flight or cover several legs.
-- [ ] Remove the assignment and verify the underlying duty and availability remain. Preview affected assignments before accepting a change to coverage. Keep day-of estimates separate from planned times.
+- [x] Create a future outbound trip with an optional later return. Keep the aircraft and both crew seats open on creation. Show exact leg times without simulated live tracking.
+- [x] Set a person's availability for a date range. Show dated duty types and times within that range, including exceptions such as training. Keep available, standby, away and unknown distinguishable.
+- [x] Open a week, inspect a day and assign a person to one leg. A duty can exist with no flight or cover several non-overlapping legs.
+- [x] Remove a seat independently from the duty. List affected assignments before changing coverage, blocking invalid edits as a whole.
+- [ ] Evaluate shorter aircraft holds, positioning and explicit approval of a replacement plan with planners. The current daily holds keep a jet for every date of a trip.
 
-Open question for planners — when a leg has no matching duty, should assignment propose a duty for review or require a separately scheduled duty first?
+The example requires a separately scheduled flying duty. Ask planners whether assigning a seat should offer to draft a missing duty. See [verification and scope](../runbook/14_gantt.md#2026-12-15--small-private-fleet).
+
+### Commercial planning
+
+The [private fleet](http://daxur-studios-ui.localhost:4200/gantt/private) keeps physical occupancy, permission to sell a charter and member hours separate. [Adoption guide](../../projects/ui/GANTT.md#access-windows-and-flying-hours) · [Checks](../runbook/14_gantt.md#2026-12-15--commercial-planning).
+
+- [x] Reserve the sole-owner aircraft before an itinerary exists. Show a hold on the chart and protect trips when the dates change.
+- [x] Release the third aircraft to charter for selected days. Require coverage through return. Reveal free portions around bookings and preserve member access.
+- [x] Preview exact scheduled flying minutes against two separate member allowances. Retain unfunded requests and avoid duplicate debits across swaps.
+- [x] Check all terms together, including hidden bookings. Support cancel and local undo. Use Material-style actions in the host and document how to keep a consuming app's own buttons.
+- [ ] Confirm how a reservation should convert into a trip, whether part-day release times are needed, and which flight times actually count under each agreement.

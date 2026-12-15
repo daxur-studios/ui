@@ -6,9 +6,21 @@ import { latestCapture } from './gallery.mjs';
 /** Order the discussion around decisions. Each chapter starts with fresh sample data. */
 const chapters = [
   [
+    'private',
+    'A charter for nine guests',
+    'Private fleet · March planning',
+    'Move the Geneva trip to a smaller jet and reserve the larger one for Paris.',
+  ],
+  [
+    'access',
+    'Who can use an empty jet?',
+    'Private fleet · Alternate scenario',
+    'Check the owner reservation and fractional hours. Withdraw the charter window before booking Paris.',
+  ],
+  [
     'handoffs',
     'Trip legs & ground handling',
-    'Ferry and passenger flights',
+    'Operations · New sample fleet',
     'Compare two handlers in London and an airport mismatch in Paris.',
   ],
   [
@@ -34,6 +46,18 @@ const chapters = [
     'Can the aircraft get there?',
     'Aircraft continuity',
     'Try moving just the outbound leg. Check both aircraft and an unbooked ferry.',
+  ],
+  [
+    'options',
+    'Compare two schedules',
+    'Aircraft positioning',
+    'Compare a later departure with adding a crewed ferry to Edinburgh. Apply and undo the second plan.',
+  ],
+  [
+    'ranked',
+    'Which option saves flying time?',
+    'Ranked alternatives',
+    'Delay a round trip and compare how many extra minutes each aircraft needs to reach its next departure.',
   ],
   [
     'review',
@@ -75,6 +99,11 @@ const CARD = 2.3,
   FIRST = 3,
   END = 5,
   FADE = 0.18;
+/** Fit one indicator per chapter between the title margins, allowing space for each angled end. */
+const RAIL_START = 110,
+  RAIL_END = 1330,
+  RAIL_GAP = 16,
+  RAIL_TIP = 12;
 const root = 'artifacts/videos/flight-briefing';
 mkdirSync(root, { recursive: true });
 const run = mkdtempSync(root + '/run-');
@@ -88,11 +117,13 @@ const escape = (s) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replace
 /** Draw a chapter rail with one highlighted leg, using the same palette as the schedule. */
 async function card(i, title, section) {
   const last = i === chapters.length;
+  const pitch = (RAIL_END - RAIL_START + RAIL_GAP) / chapters.length;
+  const span = pitch - RAIL_GAP - RAIL_TIP;
   const rail = chapters
     .map((_, j) => {
-      const x = 110 + j * 154;
+      const x = RAIL_START + j * pitch;
       const ink = last || j === i ? '#69e3d2' : j < i ? '#4a878d' : '#344960';
-      return '<path fill="' + ink + '" d="M' + x + ' 628h120l12 12v14H' + (x + 12) + 'l-12-12Z"/>';
+      return `<path fill="${ink}" d="M${x} 628h${span}l${RAIL_TIP} 12v14H${x + RAIL_TIP}l-${RAIL_TIP}-12Z"/>`;
     })
     .join('');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="936" font-family="Segoe UI, sans-serif">

@@ -16,6 +16,228 @@ const LANE_HEIGHT = 76;
 const DELAY = 30;
 
 export const flightStories = {
+  'gantt-access': {
+    route: '/gantt/private',
+    intro: 'If a jet is sitting empty, can we always sell a charter?',
+    async walkthrough(page) {
+      const dialog = page.getByRole('dialog');
+      const option = (name) => dialog.getByRole('button').filter({ hasText: name });
+      const release = bar(page, 'charter-1');
+      const windows = page.getByRole('region', { name: 'Charter releases' });
+      const remove = windows.getByRole('button', { name: 'Remove' }).first();
+      const charter = bar(page, 'C31');
+      const hold = bar(page, 'owner-5');
+      await seen(hold)();
+      return [
+        {
+          id: 'owner',
+          target: hold,
+          label: '6–7 Mar · Owner only',
+          side: 'left',
+          narration: 'Here the owner has reserved the weekend, even without an itinerary.',
+        },
+        {
+          id: 'geneva',
+          target: bar(page, 'F24'),
+          label: 'Tuesday · Geneva',
+          click: true,
+          narration: 'For Tuesday, let’s free up jet three.',
+          ready: seen(dialog.locator('.budget')),
+        },
+        {
+          id: 'allowance',
+          target: dialog.locator('.budget'),
+          label: '1 h 40 min flying',
+          narration: 'This member pays in flying hours. Geneva uses one hour and forty minutes.',
+        },
+        {
+          id: 'switch',
+          target: option('G-AV02'),
+          label: 'Same flight · Jet 2',
+          click: true,
+          narration: 'Switching jets costs no extra hours.',
+          ready: seen(option('G-AV02').filter({ hasText: 'Selected' })),
+        },
+        {
+          id: 'save',
+          target: button(page, 'Save trip'),
+          label: 'Free up jet 3',
+          click: true,
+          narration: 'Save the move.',
+          ready: seen(release),
+        },
+        {
+          id: 'open',
+          target: release,
+          label: '2–4 Mar · Open',
+          click: true,
+          narration: 'Jet three now shows a charter window starting Tuesday.',
+          ready: seen(remove),
+        },
+        {
+          id: 'ledger',
+          target: dialog.locator('.ledger').filter({ hasText: 'Aster' }),
+          label: '1 h 20 min left',
+          narration: 'The member still has an hour and twenty minutes left.',
+        },
+        {
+          id: 'withdraw',
+          target: remove,
+          label: 'Withdraw 2–4 Mar',
+          click: true,
+          narration: 'What if we withdraw that first charter window?',
+          ready: async () => {
+            const starts = windows.getByLabel('From');
+            await starts.nth(1).waitFor({ state: 'detached', timeout: READY_MS });
+            return (await starts.inputValue()) === '2027-03-08';
+          },
+        },
+        {
+          id: 'apply',
+          target: button(page, 'Save access'),
+          label: 'Save the change',
+          click: true,
+          narration: 'Let’s see what happens to Paris.',
+          ready: seen(page.getByRole('status').filter({ hasText: 'Access windows' })),
+        },
+        {
+          id: 'paris',
+          target: charter,
+          label: 'Paris · 9 guests',
+          click: true,
+          narration: 'Open the Paris request for Tuesday.',
+          ready: seen(option('No charter release')),
+        },
+        {
+          id: 'closed',
+          target: option('No charter release'),
+          label: 'Free, but closed',
+          narration: 'The jet is empty, but we no longer have permission to charter it.',
+        },
+        {
+          id: 'cancel',
+          target: button(page, 'Cancel'),
+          label: 'Keep Paris open',
+          click: true,
+          narration: 'Leave the request open.',
+          ready: () => dialog.waitFor({ state: 'hidden', timeout: READY_MS }),
+        },
+        {
+          id: 'undo',
+          target: button(page, 'Undo'),
+          label: 'Restore release',
+          click: true,
+          narration: 'Undo just the change to access.',
+          ready: seen(release),
+        },
+        {
+          id: 'restored',
+          target: release,
+          label: 'Charter open again',
+          narration: 'Paris can use jet three again. Geneva stays on jet two.',
+        },
+      ];
+    },
+  },
+  'gantt-private': {
+    route: '/gantt/private',
+    intro: 'Can we fit a one-off charter into our three-jet fleet for March?',
+    async walkthrough(page) {
+      const charter = bar(page, 'C31');
+      const shared = bar(page, 'F24');
+      const dialog = page.getByRole('dialog');
+      const option = (name) => dialog.getByRole('button').filter({ hasText: name });
+      const status = (name) => seen(page.getByRole('status').filter({ hasText: name }));
+      const save = button(page, 'Save trip');
+      await seen(charter)();
+      return [
+        {
+          id: 'charter',
+          target: charter,
+          label: 'Paris · 9 guests',
+          narration: 'Nine guests want to fly to Paris on Tuesday.',
+          click: true,
+          ready: seen(option('Held by F24')),
+        },
+        {
+          id: 'access',
+          target: option('Shared fleet only'),
+          label: 'Reserved for members',
+          narration: 'Jet two is free, but only fractional owners can book it.',
+        },
+        {
+          id: 'held',
+          target: option('Held by F24'),
+          label: 'Only charter jet',
+          narration: 'Jet three can take charters. A Geneva trip holds it.',
+        },
+        {
+          id: 'leave',
+          target: button(page, 'Cancel'),
+          label: 'Keep the request',
+          narration: 'Leave Paris open for now.',
+          click: true,
+          ready: async () => {
+            await dialog.waitFor({ state: 'hidden', timeout: READY_MS });
+          },
+        },
+        {
+          id: 'geneva',
+          target: shared,
+          label: 'Geneva · 6 guests',
+          narration: 'Can we move the six guests going to Geneva?',
+          click: true,
+          ready: seen(option('G-AV02')),
+        },
+        {
+          id: 'swap',
+          target: option('G-AV02'),
+          label: '8 seats · eligible',
+          narration: 'Their fractional booking fits on jet two.',
+          click: true,
+          ready: seen(option('G-AV02').filter({ hasText: 'Selected' })),
+        },
+        {
+          id: 'apply',
+          target: save,
+          label: 'Keep the same crew',
+          narration: 'Save the aircraft change. The crew stays together.',
+          click: true,
+          ready: status('F24 updated · G-AV02'),
+        },
+        {
+          id: 'return',
+          target: charter,
+          label: 'Recheck Paris',
+          narration: 'Now open the charter again.',
+          click: true,
+          ready: seen(option('G-AV03').filter({ hasText: 'Available' })),
+        },
+        {
+          id: 'choose',
+          target: option('G-AV03'),
+          label: '10 seats · available',
+          narration: 'Jet three is free and seats all nine guests.',
+          click: true,
+          ready: seen(option('G-AV03').filter({ hasText: 'Selected' })),
+        },
+        {
+          id: 'hold',
+          target: save,
+          label: 'Reserve the jet',
+          narration: 'Reserve it for Paris.',
+          click: true,
+          ready: status('C31 updated · G-AV03'),
+        },
+        {
+          id: 'result',
+          target: charter,
+          label: '2 crew seats open',
+          narration: 'The aircraft is planned. We can assign both pilots later.',
+        },
+      ];
+    },
+  },
   'gantt-ranked': {
     route: '/gantt?continuity=1&q=G-AX02&t=480',
     intro: 'If we delay this round trip, how much extra flying would a change of aircraft cost?',
