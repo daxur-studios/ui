@@ -1,0 +1,143 @@
+<div class="demo-shell" data-dock-demo-ready="true" (scroll)="onOuterScroll($event)">
+  <header class="demo-bar">
+    <div class="demo-bar__title">
+      <span class="demo-bar__eyebrow">@daxur-studios/ui · portal-layout</span>
+      <h1>Dockable Panel</h1>
+    </div>
+    <div class="demo-bar__stats" aria-live="polite">
+      <span class="stat-pill" data-testid="outer-dock-readout">
+        Dock: <strong>{{ outerDock() }}</strong>
+      </span>
+      <span class="stat-pill" data-testid="inner-state-readout">
+        Nested: <strong>{{ innerExpanded() ? innerDock() : 'collapsed' }}</strong>
+      </span>
+      <span class="stat-pill" data-testid="panel-scroll-readout">
+        Panel scroll: <strong>{{ panelScrollTop() }}px</strong>
+      </span>
+      <span class="stat-pill" data-testid="outer-scroll-readout">
+        Outer scroll: <strong>{{ pageScrollTop() }}px</strong>
+      </span>
+      <button
+        type="button"
+        class="viewport-btn"
+        data-testid="mobile-preview-btn"
+        [attr.aria-pressed]="mobilePreview()"
+        (click)="toggleMobilePreview()"
+      >
+        {{ mobilePreview() ? 'Desktop view' : 'Mobile 390px' }}
+      </button>
+    </div>
+  </header>
+
+  <div class="demo-stage" [class.demo-stage--mobile]="mobilePreview()">
+    <ui-dock-layout>
+      <main uiDockMain class="workspace">
+        <div class="workspace__card">
+          <h2>Workspace Canvas</h2>
+          <p>
+            Move the <strong>Inspector</strong> panel between <strong>Left</strong>,
+            <strong>Right</strong>, <strong>Top</strong>, and <strong>Bottom</strong> edges.
+            State stays intact and reservations prevent overlays from colliding.
+          </p>
+          <div class="workspace__grid">
+            <div class="metric-tile">
+              <span class="metric-tile__label">Active edge</span>
+              <span class="metric-tile__value">{{ outerDock().toUpperCase() }}</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-tile__label">Preserved clicks</span>
+              <span class="metric-tile__value" data-testid="counter-readout">{{ stateCounter() }}</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-tile__label">Nested panel</span>
+              <span class="metric-tile__value">{{ innerExpanded() ? 'OPEN' : 'FOLDED' }}</span>
+            </div>
+          </div>
+          <div class="workspace__actions">
+            <button
+              type="button"
+              class="action-btn"
+              data-testid="outer-toggle-btn"
+              (click)="outerExpanded.set(!outerExpanded())"
+            >
+              {{ outerExpanded() ? 'Collapse Inspector' : 'Open Inspector' }}
+            </button>
+            <button
+              type="button"
+              class="action-btn action-btn--secondary"
+              data-testid="increment-btn"
+              (click)="incrementCounter()"
+            >
+              Increment preserved state
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <ui-dock-panel
+        panelId="inspector-panel"
+        region="dock.inspector"
+        heading="Inspector"
+        handleLabel="Toggle Inspector"
+        [size]="outerDock() === 'top' || outerDock() === 'bottom' ? '300px' : '380px'"
+        [(dock)]="outerDock"
+        [(expanded)]="outerExpanded"
+      >
+        <div
+          class="inspector-content"
+          [class.inspector-content--horizontal]="outerDock() === 'top' || outerDock() === 'bottom'"
+        >
+          <div class="nested-zone">
+            <ui-dock-layout [nested]="true" [fill]="false">
+              <div uiDockMain class="nested-main">
+                <strong>Primary details</strong>
+                <span>Press Escape inside Quick Notes to fold only the inner panel.</span>
+              </div>
+              <ui-dock-panel
+                panelId="nested-notes-panel"
+                region="dock.inspector.notes"
+                heading="Quick Notes"
+                handleLabel="Toggle Quick Notes"
+                [compact]="true"
+                [showDockControls]="true"
+                size="110px"
+                [(dock)]="innerDock"
+                [(expanded)]="innerExpanded"
+              >
+                <p class="notes-copy">
+                  Nested panel running its own <code>portalPanel</code> reservation and
+                  independent collapse handle.
+                </p>
+              </ui-dock-panel>
+            </ui-dock-layout>
+          </div>
+
+          <div
+            #scrollBox
+            class="scroll-list-box"
+            data-testid="panel-scroll-box"
+            (scroll)="onPanelScroll($event)"
+          >
+            <div class="scroll-list-box__header">
+              <span>Activity Log ({{ items.length }})</span>
+              <button
+                type="button"
+                class="scroll-jump-btn"
+                data-testid="scroll-log-btn"
+                (click)="scrollLogDown(scrollBox)"
+              >
+                {{ panelScrollTop() > 200 ? 'Scroll top' : 'Scroll down' }}
+              </button>
+            </div>
+            @for (item of items; track item.id) {
+              <div class="log-row" [attr.data-testid]="'log-item-' + item.id">
+                <span class="log-row__title">{{ item.title }}</span>
+                <span class="log-row__detail">{{ item.detail }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      </ui-dock-panel>
+    </ui-dock-layout>
+  </div>
+</div>

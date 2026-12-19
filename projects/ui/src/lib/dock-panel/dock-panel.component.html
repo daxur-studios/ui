@@ -1,0 +1,45 @@
+<div
+  #portalPanel="portalPanel"
+  class="ui-dock-panel__portal"
+  [portalPanel]="panelId()"
+  [region]="region()"
+  [edge]="dock()"
+  [handleLabel]="resolvedHandleLabel()"
+  [handleStyle]="handleStyle()"
+  [compact]="compact()"
+  [(expanded)]="expanded"
+>
+  <section class="ui-dock-panel__surface" [attr.aria-label]="heading()">
+    <header class="ui-dock-panel__header">
+      <div class="ui-dock-panel__title-group">
+        <span class="ui-dock-panel__badge" [attr.data-edge]="dock()">{{ edgeLabel(dock()) }}</span>
+        <h3 class="ui-dock-panel__heading">{{ heading() }}</h3>
+      </div>
+
+      @if (showDockControls()) {
+        <div
+          class="ui-dock-panel__dock-controls"
+          role="group"
+          [attr.aria-label]="heading() + ' dock position'"
+        >
+          @for (edge of edges; track edge) {
+            <button
+              type="button"
+              class="ui-dock-panel__edge-btn"
+              [attr.data-edge-target]="edge"
+              [attr.aria-pressed]="dock() === edge"
+              [attr.aria-label]="'Dock ' + heading() + ' ' + edge"
+              (click)="setDock(edge)"
+            >
+              {{ edgeLabel(edge) }}
+            </button>
+          }
+        </div>
+      }
+    </header>
+
+    <div class="ui-dock-panel__scroll" tabindex="0" [attr.aria-label]="heading() + ' content'">
+      <ng-content />
+    </div>
+  </section>
+</div>

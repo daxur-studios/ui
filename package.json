@@ -37,6 +37,7 @@
     "@angular/core": "^20.3.0",
     "@angular/forms": "^20.3.0",
     "@angular/platform-browser": "^20.3.0",
+    "@daxur-studios/portal-layout": "file:../portal-layout/ignore/packages/daxur-studios-portal-layout-0.0.1-f4add31ff6cd.tgz",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

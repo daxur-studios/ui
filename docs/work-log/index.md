@@ -11,3 +11,5 @@ tags: [documentation, agents, work-log, index]
 - [Work Log Guide](/docs/work-log/README.md) — when to use a monthly work log and how to record standalone work.
 
 Monthly files are added here as they are created.
+
+- [2026-12](/docs/work-log/2026-12.md) — dockable panel component and Decision 2 pre-watch QA pilot.
