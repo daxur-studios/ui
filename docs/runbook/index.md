@@ -9,6 +9,7 @@ tags: [documentation, runbook, index]
 # Runbooks Index
 
 - [10_stop-motion-demos.md](10_stop-motion-demos.md) — [Plan 10](/docs/plans/10_stop-motion-demos.md): package adoption, speech, recording queue and delivery evidence.
+- [15_app-navigation.md](15_app-navigation.md) — [Plan 15](../plans/15_app-navigation.md) covers the new sidebar, toolbar and optional Portal Layout integration.
 
 | Runbook                                                                                | Plans                                                                                                          | Description                                                                                                                                                    |
 | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
