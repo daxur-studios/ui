@@ -1,0 +1,9 @@
+<ng-content select="ui-sidebar" />
+<div class="workspace">
+  <div [portalWidgetSlot]="top()"></div>
+  <portalOutlet area="workspace.before" />
+  <ng-content select="ui-toolbar" />
+  <div class="content"><ng-content /></div>
+  <portalOutlet area="workspace.after" />
+  <div [portalWidgetSlot]="bottom()"></div>
+</div>

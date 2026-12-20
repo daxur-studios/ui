@@ -9,7 +9,7 @@ tags: [documentation, plans, index]
 # Plans Index
 
 - [10_stop-motion-demos.md](10_stop-motion-demos.md) — active: narrated UI demos, remote delivery and shared recording workflow.
-- [15_app-navigation.md](15_app-navigation.md) — proposed sidebar, toolbar and optional Portal Layout integration.
+- [15_app-navigation.md](15_app-navigation.md) — sidebar, toolbar and optional Portal Layout integration in review.
 
 | Plan                                                                                   | Status    | Description                                                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -1,0 +1,118 @@
+@use 'base';
+:host {
+  @include base.surface;
+  display: block;
+  padding: var(--_gap);
+  --_icon: var(--ui-navigation-icon, 1.3em);
+}
+.row {
+  display: flex;
+  align-items: center;
+  border-radius: var(--_ui-radius);
+  margin-block: calc(var(--_gap) / 4);
+  color: var(--ui-navigation-label, var(--_ui-text));
+}
+button,
+a {
+  @include base.action;
+  min-width: 0;
+  flex: auto;
+  justify-content: flex-start;
+  text-align: start;
+}
+a + button {
+  flex: none;
+}
+.icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--_icon);
+  height: var(--_icon);
+  color: var(--_ui-muted);
+}
+img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--_ui-radius);
+  object-fit: cover;
+}
+.name {
+  flex: 1;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+small,
+.badge,
+.back,
+.path {
+  color: var(--_ui-muted);
+  font-size: var(--_ui-font-small);
+}
+small {
+  display: block;
+}
+.badge {
+  background: var(--_ui-overlay);
+  border-radius: var(--_ui-radius);
+  padding-inline: var(--_gap);
+  max-width: 40%;
+  overflow-wrap: anywhere;
+}
+.active {
+  background: var(--_active);
+  color: var(--ui-navigation-selected, var(--_ui-accent));
+  font-weight: var(--_ui-font-weight);
+}
+.active .icon,
+.parent .icon {
+  color: var(--_ui-accent);
+}
+.parent {
+  font-weight: var(--_ui-font-weight);
+}
+svg {
+  width: 1em;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--ui-navigation-stroke, 1.5);
+  color: var(--_ui-muted);
+}
+svg:dir(rtl) {
+  transform: scaleX(-1);
+}
+[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.children {
+  border-inline-start: var(--_line);
+  margin-inline-start: calc(var(--_gap) + var(--_icon) / 2);
+  padding-inline-start: var(--_gap);
+}
+.children .children .children {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  border: none;
+}
+hr {
+  border: none;
+  border-top: var(--_line);
+  margin: var(--_ui-space) var(--_gap);
+}
+.path {
+  padding: var(--_gap);
+  overflow-wrap: anywhere;
+}
+.path span + span::before {
+  content: ' / ';
+}
+:host(.rail) :is(button, a) {
+  justify-content: center;
+}
+@media (forced-colors: active) {
+  .active {
+    outline: var(--_line);
+  }
+}

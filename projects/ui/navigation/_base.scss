@@ -1,0 +1,38 @@
+@use '../src/lib/styles/tokens';
+@mixin surface {
+  @include tokens.fallbacks;
+  --_gap: var(--ui-navigation-gap, var(--_ui-space-small));
+  --_hit: var(--ui-navigation-hit, calc(2em + var(--_gap)));
+  --_line: var(--_ui-border-width) solid var(--_ui-border);
+  --_fill: var(--ui-navigation-surface, var(--_ui-surface-raised));
+  --_active: var(--ui-navigation-active, color-mix(in srgb, var(--_ui-accent) 12%, transparent));
+  color: var(--_ui-text);
+  font: var(--_ui-font-size)/var(--_ui-line-height) var(--_ui-font-family);
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+@mixin action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--_gap);
+  min-block-size: var(--_hit);
+  min-inline-size: var(--_hit);
+  color: inherit;
+  background: transparent;
+  border: none;
+  border-radius: var(--_ui-radius);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  box-sizing: border-box;
+  padding: 0 var(--_gap);
+  &:hover {
+    background: var(--_ui-overlay);
+  }
+  &:focus-visible {
+    outline: var(--_ui-focus-width) solid var(--_ui-accent);
+    outline-offset: calc(-1 * var(--_ui-focus-width));
+  }
+}

@@ -1,0 +1,101 @@
+@use 'base';
+:host {
+  @include base.surface;
+  display: flex;
+  align-items: center;
+  gap: var(--_gap);
+  padding: var(--ui-toolbar-padding, var(--_gap));
+  background: var(--ui-toolbar-surface, var(--_fill));
+  border-block-end: var(--_line);
+}
+:host(.bottom) {
+  order: 1;
+  border-block-end: none;
+  border-block-start: var(--_line);
+}
+:host(.overlay),
+:host(.float) {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: var(--ui-toolbar-layer, 2);
+}
+:host(.bottom.overlay),
+:host(.bottom.float) {
+  top: auto;
+  bottom: 0;
+}
+:host(.float) {
+  inset-inline: auto var(--_gap);
+  margin-block: var(--_gap);
+  border: var(--_line);
+  border-radius: var(--_ui-radius);
+}
+[role='toolbar'],
+section {
+  display: flex;
+  align-items: center;
+  gap: var(--_gap);
+}
+[role='toolbar'] {
+  min-width: 0;
+  min-height: 0;
+  flex: auto;
+  position: relative;
+  justify-content: var(--ui-toolbar-align, flex-start);
+}
+:host(.vertical),
+:host(.vertical) [role='toolbar'] {
+  flex-direction: column;
+  align-items: stretch;
+}
+:host([data-overflow='wrap']) [role='toolbar'] {
+  flex-wrap: wrap;
+}
+:host([data-overflow='scroll']) [role='toolbar'] {
+  overflow: auto;
+  // End alignment must yield when it would strand controls before the scroll origin.
+  justify-content: safe var(--ui-toolbar-align, flex-start);
+}
+button {
+  @include base.action;
+  flex: none;
+  background: var(--_ui-overlay);
+}
+svg {
+  width: calc(var(--_hit) / 2);
+}
+.unused {
+  position: absolute;
+  visibility: hidden;
+  inset-inline-start: 0;
+}
+section {
+  position: fixed;
+  flex-direction: column;
+  align-items: flex-start;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  background: var(--_fill);
+  color: inherit;
+  padding: var(--_gap);
+  border: var(--_line);
+  border-radius: var(--_ui-radius);
+  box-shadow: 0 var(--_gap) var(--_ui-space-large) var(--_ui-overlay);
+  width: max-content;
+  max-width: 100dvw;
+  max-height: 100dvh;
+  overflow: auto;
+}
+section:not(:popover-open) {
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  overflow: clip;
+  max-width: 0;
+  max-height: 0;
+  padding: 0;
+  border: none;
+}

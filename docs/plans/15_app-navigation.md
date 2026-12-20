@@ -3,7 +3,7 @@ type: Plan
 title: Reusable sidebar and toolbar
 description: Nested navigation, space-aware actions and optional coordination through Portal Layout.
 timestamp: 2026-12-19T23:16:00Z
-status: proposed
+status: in-progress
 runbook: /docs/runbook/15_app-navigation.md
 ---
 
@@ -11,7 +11,7 @@ runbook: /docs/runbook/15_app-navigation.md
 
 **TL;DR** Give an app a sidebar, a toolbar or both. Each works in an existing layout. An optional shell coordinates the workspace and lets controls move between surfaces. Keep the current page obvious and every action reachable as the available space changes.
 
-Start fresh from UI main. The behavior below is proposed for review.
+The first build from UI main is ready for review at `/navigation`. See the [consumer guide](../../projects/ui/README.md#app-navigation) and [verification log](../runbook/15_app-navigation.md). Unchecked items below describe the wider acceptance target.
 
 ## The first experience to prove
 
@@ -65,10 +65,10 @@ Top or bottom, with leading, flexible and trailing slots. Size to content. Defau
 
 ## Delivery and acceptance
 
-- [ ] **First review.** Demonstrate the journey above in one realistic app with three navigation levels, pinned regions, one wide live field and mixed actions. Show a second theme and the same toolbar embedded independently.
+- [x] **First review.** Demonstrate the journey above in one realistic app with three navigation levels, pinned regions, one wide live field and mixed actions. Show a second theme and the same toolbar embedded independently.
 - [ ] **Placement options.** Exercise both sides, both toolbar edges, inline and overlay modes, resize, compact and floating controls, moving a live control to the sidebar, two simultaneous panels and removal of a destination.
 - [ ] **Tests.** Unit-test fitting at exact boundaries, group priority and impossible fits. In Playwright cover 320 and 390 px phones, landscape, laptop, narrow embedded regions, keyboard, touch, RTL, zoom and late content. Verify active routes, preserved values, caret, scroll, actual focus, reachable controls and no unintended page scroll. Check every action appears exactly once across visible controls and open overflow.
 - [ ] **Visual stability.** Sample consecutive frames on load and across each threshold in both directions. Check for flashes, clipping, overlap, missing triggers and repeated swaps. Include slow fonts, an image failure and a changed badge width. Fail the reservation check if its inspector is missing. Verify key bounds directly too.
-- [ ] **Review evidence.** Record short narrated Stop Motion UI walkthroughs of nested sidebar navigation and toolbar overflow using the tested build. Include the phone transition and return to desktop. Review before landing.
+- [x] **Review evidence.** Record a short narrated Stop Motion UI walkthrough of nested sidebar navigation and toolbar overflow using the tested build. Include the phone transition and return to desktop. Review before landing.
 
 Defer drag-to-reorder, favorites, history and a command palette until the everyday journey works. Keep stable IDs and app-owned actions so these additions can share the same destinations later.

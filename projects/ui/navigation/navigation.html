@@ -1,0 +1,93 @@
+<nav #root [attr.aria-label]="label()">
+  @if (level(); as parent) {
+    <button type="button" class="back" (click)="back()">
+      <span aria-hidden="true">‹</span>{{ backLabel() }}
+    </button>
+    <div class="path">
+      @for (part of stack(); track part.id) {
+        <span>{{ part.label }}</span>
+      }
+    </div>
+  }
+  @if (level()?.panel; as custom) {
+    <ng-container *ngTemplateOutlet="custom; context: { $implicit: level()! }" />
+  } @else {
+    <ng-container *ngTemplateOutlet="tree; context: { $implicit: level()?.children ?? items() }" />
+  }
+</nav>
+<ng-template #tree let-entries>
+  @for (item of entries; track item.id) {
+    @if (item.separatorBefore) {
+      <hr />
+    }
+    <div
+      class="row"
+      [class.active]="current() === item.id || (rail() && ancestors().has(item.id))"
+      [class.parent]="ancestors().has(item.id)"
+    >
+      @if (item.href) {
+        <a
+          [href]="item.href"
+          [attr.aria-current]="current() === item.id ? 'page' : null"
+          [attr.aria-label]="item.label"
+          [title]="item.label"
+          (click)="selected.emit({ item, event: $event })"
+          ><ng-container *ngTemplateOutlet="content; context: { $implicit: item }"
+        /></a>
+      }
+      @if ((item.children?.length || item.panel) && (!item.href || !rail())) {
+        <button
+          type="button"
+          [attr.data-group]="item.id"
+          [attr.aria-label]="item.label"
+          [title]="item.label"
+          [attr.aria-expanded]="!drill() && !rail() && !item.panel && expanded().has(item.id)"
+          (click)="toggle(item)"
+        >
+          @if (!item.href) {
+            <ng-container *ngTemplateOutlet="content; context: { $implicit: item }" />
+          }
+          @if (!rail()) {
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg>
+          }
+        </button>
+      } @else if (!item.href) {
+        <button
+          type="button"
+          [attr.aria-label]="item.label"
+          [title]="item.label"
+          (click)="selected.emit({ item, event: $event })"
+        >
+          <ng-container *ngTemplateOutlet="content; context: { $implicit: item }" />
+        </button>
+      }
+    </div>
+    @if (!rail() && !drill() && item.children?.length && expanded().has(item.id)) {
+      <div class="children">
+        <ng-container *ngTemplateOutlet="tree; context: { $implicit: item.children }" />
+      </div>
+    }
+  }
+</ng-template>
+<ng-template #content let-item>
+  <span class="icon" aria-hidden="true">
+    @if (item.image && !broken().has(item.image)) {
+      <img [src]="item.image" alt="" (error)="failed(item.image)" />
+    } @else if (icon() && item.icon) {
+      <ng-container *ngTemplateOutlet="icon()!; context: { $implicit: item }" />
+    } @else {
+      {{ item.icon || item.label.slice(0, 1) }}
+    }
+  </span>
+  @if (!rail()) {
+    <span class="name"
+      >{{ item.label }}
+      @if (item.detail) {
+        <small>{{ item.detail }}</small>
+      }
+    </span>
+    @if (item.badge) {
+      <span class="badge">{{ item.badge }}</span>
+    }
+  }
+</ng-template>

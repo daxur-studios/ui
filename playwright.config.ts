@@ -10,7 +10,7 @@ const THUMBNAILS = process.env['UI_THUMBNAILS'] === '1';
 /** Keep normal checks on the harness port and snapshots on an unwatched instance. */
 const HARNESS_PORT = THUMBNAILS ? 4239 : 4226;
 /** Demo harness dev-server origin. */
-const HARNESS_ORIGIN = `http://localhost:${HARNESS_PORT}`;
+const HARNESS_ORIGIN = process.env['UI_PREVIEW_URL'] ?? `http://localhost:${HARNESS_PORT}`;
 
 /** Review project, only enabled when the `sigil:review` wrapper sets `SIGIL_REVIEW_SUBJECTS`, so a plain `playwright test` never runs it. */
 const REVIEW_PROJECT = {
@@ -36,7 +36,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },
-  webServer: {
+  webServer: process.env['UI_PREVIEW_URL'] ? undefined : {
     command: `node node_modules/@angular/cli/bin/ng.js serve demo --port ${HARNESS_PORT}${THUMBNAILS ? ' --no-watch --no-live-reload' : ''}`,
     url: HARNESS_ORIGIN,
     reuseExistingServer: !THUMBNAILS && !process.env['CI'],

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 import { HomePage } from './home/home-page';
 
 export const routes: Routes = [
+  { path: 'navigation', loadComponent: () => import('./navigation/page').then(m => m.NavigationPage) },
   { path: '', component: HomePage },
   {
     path: 'gantt/private',

@@ -2,6 +2,33 @@
 
 Reusable UI components, primitives, and styling tokens for Daxur Studios.
 
+## App navigation
+
+Use the secondary entry point `@daxur-studios/ui/navigation` with `@daxur-studios/portal-layout` 0.0.1. The primary entry point has no Portal Layout import. Import only the standalone Angular components used in your template.
+
+```html
+<ui-navigation-shell scope="studio">
+  <ui-sidebar #nav area="studio.nav" edge="start" resizable>
+    <button uiSidebarTop type="button" (click)="nav.toggle()">Toggle</button>
+    <ui-navigation [items]="pages" [current]="pageId" />
+    <span uiSidebarBottom>Account</span>
+  </ui-sidebar>
+  <ui-toolbar label="Document tools">
+    <button uiLeading type="button" (click)="nav.toggle()">Navigation</button>
+    <ui-tool><button type="button" (click)="exportFile()">Export</button></ui-tool>
+    <ui-tool essential><button type="button" (click)="save()">Save</button></ui-tool>
+  </ui-toolbar>
+  <article>Workspace content</article>
+</ui-navigation-shell>
+```
+
+- Give the shell a height. It scopes Portal Layout template contributions and keeps the workspace independently scrollable. For standalone use, put the sidebar beside content in a bounded flex row, or place a toolbar directly in any container. Keep an opener outside any panel that can disappear.
+- Supply `UiDestination[]` with unique stable `id` and `label`. Add `href`, `children`, `image`, `icon`, `badge`, `detail` or a custom `panel` template. Navigation accepts an icon template with the destination as its implicit context. Use `(selected)` for commands and router handling. For plain clicks, prevent the original event synchronously, wait for navigation success, then close a modal sidebar and focus the destination. Preserve browser modifier clicks.
+- Sidebar edges are left, right, start and end. Auto mode adapts to the parent width, with a rail below 960 CSS pixels and a closed modal drawer below 600. Override `railBelow` and `drawerBelow`, or choose push or overlay. Bind `[(width)]` and `[(expanded)]` for desktop preferences. Use the separator with pointer, arrows, Home and End. Double click resets width. In a rail, supply icon-only header and footer content using `nav.rail()`.
+- Each `ui-tool` keeps its children together. Higher numeric `priority` stays visible longer. Essential tools move last. Choose overflow more, wrap or scroll and display full, compact or floating. Use a bounded vertical toolbar for a short action list inside the scrolling sidebar. Use `data-keep-open` on buttons that should leave More open. Pinned leading and trailing content must leave room for the More button.
+- The shell scopes `portalTarget` areas such as `studio.nav.top`, `studio.nav.body`, `studio.nav.bottom`, `workspace.before` and `workspace.after`. Give shells and sidebar areas document-unique names for flow slots. Attach `portalFlowWidget` to a toolbar and bind `widgetDestination` to `studio.top`, `studio.bottom` or `studio.nav.tools`. Switch to a visible destination before hiding the sidebar. Set `widgetAnimate` to false for immediate moves.
+- Override inherited UI scheme and density tokens, or set `--ui-sidebar-surface`, `--ui-sidebar-rail-width`, `--ui-navigation-hit`, `--ui-navigation-gap`, `--ui-navigation-selected`, `--ui-toolbar-surface` and `--ui-toolbar-padding`. See the workspace demo at `/navigation` for a complete consumer.
+
 ## Game controls
 
 Import `UiGameSurface`, `UiGamePanel`, `UiGameLevel`, `UiGameSwitch` and `UiGameAction` from `@daxur-studios/ui` in a standalone Angular component. The surface provides the style for the other controls. Each surface can change its skin, mode and seed independently.

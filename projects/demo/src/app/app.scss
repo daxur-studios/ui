@@ -11,9 +11,9 @@
   right: 16px;
   z-index: 100;
 }
-.harness:has(demo-game, demo-gantt, demo-private) {
+.harness:has(demo-game, demo-gantt, demo-private, demo-navigation) {
   padding: 0;
 }
-.harness:has(demo-game, demo-gantt, demo-private) + .theme-overlay {
+.harness:has(demo-game, demo-gantt, demo-private, demo-navigation) + .theme-overlay {
   display: none;
 }

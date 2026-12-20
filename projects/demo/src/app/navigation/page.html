@@ -1,0 +1,237 @@
+<ng-template #glyph let-name
+  ><svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons[name]" /></svg
+></ng-template>
+<ng-template #itemIcon let-entry
+  ><ng-container *ngTemplateOutlet="glyph; context: { $implicit: entry.icon }"
+/></ng-template>
+<div
+  class="stage"
+  [attr.data-ui-mode]="dark() ? 'dark' : 'light'"
+  data-ui-scheme="hud"
+  [attr.data-ui-density]="dark() ? 'compact' : 'comfortable'"
+>
+  <ui-toolbar class="switcher" label="Preview" overflow="scroll">
+    <ui-tool><strong>Navigation</strong></ui-tool>
+    @for (size of ['laptop', 'tablet', 'phone']; track size) {
+      <ui-tool
+        ><button
+          type="button"
+          [attr.aria-label]="size"
+          [title]="size"
+          [attr.aria-pressed]="preview() === size"
+          (click)="preview.set(size)"
+        >
+          <ng-container *ngTemplateOutlet="glyph; context: { $implicit: size }" /></button
+      ></ui-tool>
+    }
+    <button
+      uiTrailing
+      type="button"
+      aria-label="Dark theme"
+      [attr.aria-pressed]="dark()"
+      (click)="dark.set(!dark())"
+    >
+      <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'moon' }" />
+    </button>
+    <button uiTrailing type="button" (click)="settings.showModal()">
+      Layout <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'down' }" />
+    </button>
+  </ui-toolbar>
+  <ng-template #shortcuts>
+    <ui-toolbar class="shortcuts" vertical label="Quick actions">
+      <ui-tool><button type="button" (click)="creator.showModal()">New release</button></ui-tool>
+      <ui-tool><button type="button" (click)="download()">Export history</button></ui-tool>
+      <ui-tool><button type="button" (click)="dark.set(!dark())">Switch theme</button></ui-tool>
+      <ui-tool><button type="button" (click)="settings.showModal()">Edit layout</button></ui-tool>
+    </ui-toolbar>
+  </ng-template>
+  <ui-navigation-shell #shell scope="orbit" [class]="preview()">
+    <ui-sidebar
+      #panel
+      area="orbit.nav"
+      resizable
+      [edge]="side()"
+      [mode]="overlay() ? 'overlay' : 'auto'"
+    >
+      <div uiSidebarTop class="brand">
+        @if (!panel.rail()) {
+          <span class="mark"></span>Orbit
+        }
+        <button
+          type="button"
+          [attr.aria-label]="panel.rail() ? 'Expand navigation' : 'Close navigation'"
+          (click)="panel.toggle()"
+        >
+          <ng-container
+            *ngTemplateOutlet="glyph; context: { $implicit: panel.overlay() ? 'close' : 'menu' }"
+          />
+        </button>
+      </div>
+      @if (!panel.rail()) {
+        <div class="caption">Workspace</div>
+      }
+      <ui-navigation
+        [items]="destinations()"
+        [current]="current()"
+        [icon]="itemIcon"
+        (selected)="select($event, panel)"
+      />
+      <div uiSidebarBottom class="account">
+        <span class="avatar">ME</span>
+        @if (!panel.rail()) {
+          <div><b>Maya Ellis</b><small>Studio admin</small></div>
+        }
+      </div>
+    </ui-sidebar>
+    <ng-template portalTarget="orbit.nav.bottom">
+      @if (!panel.rail()) {
+        <div class="sync"><i></i> All changes saved</div>
+      }
+    </ng-template>
+    @if (mode() === 'sidebar' || mode() === 'floating') {
+      <div class="launchers">
+        @if (panel.overlay() && mode() === 'floating') {
+          <button type="button" aria-label="Open navigation" (click)="panel.show()">
+            <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'menu' }" />
+          </button>
+        }
+        @if (mode() === 'sidebar' || mode() === 'floating') {
+          <button type="button" (click)="mode.set('full')">Restore toolbar</button>
+        }
+      </div>
+    }
+    <ui-toolbar
+      class="actions"
+      portalFlowWidget="orbit.actions"
+      [widgetAnimate]="false"
+      [widgetDestination]="
+        mode() === 'sidebar' && panel.open() && !panel.overlay()
+          ? 'orbit.nav.tools'
+          : edge() === 'top'
+            ? shell.top()
+            : shell.bottom()
+      "
+      [display]="display()"
+      [overflow]="overflow()"
+      [edge]="edge()"
+      label="Release actions"
+    >
+      <div uiLeading [hidden]="!panel.overlay() || mode() === 'floating'">
+        @if (panel.overlay()) {
+          <button type="button" aria-label="Open navigation" (click)="panel.show()">
+            <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'menu' }" />
+          </button>
+        }
+      </div>
+      <ui-tool [priority]="2"
+        ><label class="search"
+          ><ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'search' }" /><input
+            type="search"
+            aria-label="Search releases"
+            placeholder="Search releases"
+            [value]="search()"
+            (input)="search.set($any($event.target).value)" /></label
+      ></ui-tool>
+      <ui-tool [priority]="1"
+        ><button type="button" [attr.aria-pressed]="live()" (click)="live.set(!live())">
+          <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'filter' }" />{{
+            live() ? 'Live only' : 'Filter'
+          }}
+        </button></ui-tool
+      >
+      <ui-tool
+        ><button type="button" (click)="download()">
+          <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'export' }" /> Export
+        </button></ui-tool
+      >
+      <ui-tool essential
+        ><button class="primary" type="button" (click)="creator.showModal()">
+          <ng-container *ngTemplateOutlet="glyph; context: { $implicit: 'plus' }" />Create
+        </button></ui-tool
+      >
+    </ui-toolbar>
+    <article>
+      <div class="crumb">Projects <span>/</span> <img src="/aurora.svg" alt="" /> Aurora</div>
+      <h1 #heading tabindex="-1">{{ title() }}</h1>
+      @if (current() === 'releases') {
+        <section class="banner">
+          <div class="eyebrow"><span></span> Upcoming release</div>
+          <h2>Winter update</h2>
+          <p>v2.9.0 &nbsp; · &nbsp; 19 December</p>
+          <div class="progress"><span></span></div>
+          <small>18 of 24 tasks complete</small>
+        </section>
+        <h3>
+          Release history <span>{{ entries().length }}</span>
+        </h3>
+        <div class="table">
+          <div class="line labels">
+            <span>Release</span><span>Status</span><span>Date</span><span>Owner</span>
+          </div>
+          @for (row of entries(); track row) {
+            <div class="line">
+              <div>
+                <b>{{ row[1] }}</b
+                ><small>{{ row[0] }}</small>
+              </div>
+              <span class="status" [class.live]="row[3] === 'Live'"><i></i>{{ row[3] }}</span
+              ><span>{{ row[2] }}</span
+              ><span class="avatar" [attr.data-person]="row[4]">{{ row[4] }}</span>
+            </div>
+          } @empty {
+            <p>No matching releases.</p>
+          }
+        </div>
+      } @else {
+        <p>Aurora workspace</p>
+        <button type="button" (click)="select({ item: releases, event: $event }, panel)">
+          View releases
+        </button>
+      }
+    </article>
+  </ui-navigation-shell>
+  <dialog #settings aria-label="Layout">
+    <h2>Layout</h2>
+    <fieldset>
+      <legend>Sidebar</legend>
+      <button (click)="side.set(side() === 'left' ? 'right' : 'left')">
+        Move {{ side() === 'left' ? 'right' : 'left' }}
+      </button>
+      <button [attr.aria-pressed]="overlay()" (click)="overlay.set(!overlay())">Overlay</button>
+    </fieldset>
+    <fieldset>
+      <legend>Toolbar</legend>
+      <button (click)="edge.set(edge() === 'top' ? 'bottom' : 'top')">
+        Move {{ edge() === 'top' ? 'down' : 'up' }}
+      </button>
+      @for (choice of ['full', 'compact', 'floating', 'sidebar']; track choice) {
+        <button [attr.aria-pressed]="mode() === choice" (click)="mode.set($any(choice))">
+          {{ choice }}
+        </button>
+      }
+    </fieldset>
+    <fieldset>
+      <legend>Overflow</legend>
+      @for (choice of ['more', 'wrap', 'scroll']; track choice) {
+        <button [attr.aria-pressed]="overflow() === choice" (click)="overflow.set($any(choice))">
+          {{ choice }}
+        </button>
+      }
+    </fieldset>
+    <button class="primary" (click)="settings.close()">Done</button>
+  </dialog>
+  <dialog #creator aria-label="Create release">
+    <h2>New release</h2>
+    <form (submit)="$event.preventDefault(); create(creator)">
+      <input
+        aria-label="Release name"
+        placeholder="Release name"
+        [value]="draft()"
+        (input)="draft.set($any($event.target).value)"
+        required
+      />
+      <button type="button" (click)="creator.close()">Cancel</button
+      ><button type="submit" class="primary">Save draft</button>
+    </form>
+  </dialog>
+</div>

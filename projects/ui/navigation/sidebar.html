@@ -1,0 +1,31 @@
+<dialog
+  #panel
+  [attr.aria-label]="label()"
+  [attr.role]="overlay() ? 'dialog' : 'complementary'"
+  [portalReserve]="area()"
+  (cancel)="$event.preventDefault(); close()"
+  (click)="backdrop($event)"
+>
+  <header><ng-content select="[uiSidebarTop]" /><portalOutlet [area]="area() + '.top'" /></header>
+  <div #scroller class="body"><ng-content /><portalOutlet [area]="area() + '.body'" /></div>
+  <footer>
+    <div [portalWidgetSlot]="area() + '.tools'"></div>
+    <portalOutlet [area]="area() + '.bottom'" /><ng-content select="[uiSidebarBottom]" />
+  </footer>
+  @if (resizable() && open() && !overlay()) {
+    <div
+      tabindex="0"
+      role="separator"
+      aria-orientation="vertical"
+      [attr.aria-label]="label()"
+      [attr.aria-valuemin]="minimum"
+      [attr.aria-valuemax]="maximum()"
+      [attr.aria-valuenow]="size()"
+      (keydown)="adjust($event)"
+      (pointerdown)="begin($event)"
+      (pointermove)="resize($event)"
+      (lostpointercapture)="stop()"
+      (dblclick)="reset()"
+    ></div>
+  }
+</dialog>

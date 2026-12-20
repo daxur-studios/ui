@@ -1,0 +1,83 @@
+@use 'base';
+:host {
+  @include base.surface;
+  display: block;
+  inline-size: var(--ui-sidebar-width, var(--_width));
+  max-inline-size: 100%;
+  flex: none;
+  order: -1;
+  position: relative;
+}
+:host(.end),
+:host(.right:dir(ltr)),
+:host(.left:dir(rtl)) {
+  order: 1;
+  --_start: auto;
+  --_end: 0;
+  --_resize-start: 0;
+  --_resize-end: auto;
+  --_rule-start: var(--_line);
+  --_rule-end: none;
+}
+:host(.rail) {
+  inline-size: var(--ui-sidebar-rail-width, calc(var(--_hit) + 4 * var(--_gap)));
+}
+:host(.detached),
+:host(.closed) {
+  inline-size: 0;
+}
+dialog {
+  position: relative;
+  box-sizing: border-box;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-inline-start: var(--_rule-start, none);
+  border-inline-end: var(--_rule-end, var(--_line));
+  color: inherit;
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+  max-block-size: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--ui-sidebar-surface, var(--_fill));
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog:modal {
+  position: fixed;
+  inset-inline: var(--_start, 0) var(--_end, auto);
+  inline-size: min(var(--ui-sidebar-drawer-width, var(--_width)), 100dvw);
+  block-size: 100dvh;
+  margin-inline: var(--ui-sidebar-preview-offset, 0px);
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+dialog::backdrop {
+  background: var(--ui-sidebar-scrim, color-mix(in srgb, var(--_ui-text) 24%, transparent));
+}
+header,
+footer {
+  flex: none;
+}
+.body {
+  flex: auto;
+  min-block-size: var(--_hit);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+[role='separator'] {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--_resize-start, auto) var(--_resize-end, 0);
+  width: var(--_gap);
+  touch-action: none;
+  cursor: ew-resize;
+}
+[role='separator']:is(:focus-visible, :hover) {
+  background: var(--_active);
+  outline: none;
+}

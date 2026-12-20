@@ -1,0 +1,37 @@
+<ng-content select="[uiLeading]" />
+<div
+  #row
+  role="toolbar"
+  [attr.aria-label]="label()"
+  [attr.aria-orientation]="vertical() ? 'vertical' : 'horizontal'"
+  (keydown)="navigate($event)"
+>
+  <ng-content select="ui-tool" />
+  <button
+    #more
+    type="button"
+    class="unused"
+    [attr.aria-label]="moreLabel()"
+    [title]="moreLabel()"
+    aria-expanded="false"
+    (click)="$event.preventDefault(); toggle()"
+  >
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="12" cy="12" r="2" />
+      <circle cx="19" cy="12" r="2" />
+    </svg>
+  </button>
+</div>
+@if (area(); as name) {
+  <portalOutlet [area]="name" />
+}
+<ng-content select="[uiTrailing]" />
+<section
+  #popup
+  popover="auto"
+  [attr.aria-label]="moreLabel()"
+  (toggle)="sync()"
+  (click)="activate($event)"
+  (keydown.escape)="$event.stopPropagation(); $event.preventDefault(); dismiss()"
+></section>
