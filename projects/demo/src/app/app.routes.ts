@@ -3,6 +3,7 @@ import { HomePage } from './home/home-page';
 
 export const routes: Routes = [
   { path: '', component: HomePage },
+  { path: 'table', loadComponent: () => import('./table/table-page').then((m) => m.TablePage) },
   {
     path: 'gantt/private',
     title: 'Forward planning · Airside',

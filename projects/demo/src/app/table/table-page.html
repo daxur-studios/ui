@@ -1,0 +1,14 @@
+<h1>Squad standings</h1>
+<p>Drag rows in the original order. Shift-click headings to sort by multiple columns.</p>
+<ui--table
+  label="Squad standings"
+  [rows]="rows()"
+  [columns]="columns"
+  [rowKey]="key"
+  [movable]="movable"
+  (rowMove)="move($event)"
+>
+  <ng-template uiCell="points" let-row
+    ><strong>{{ row.points }}</strong></ng-template
+  >
+</ui--table>

@@ -1,0 +1,225 @@
+<div class="toolbar">
+  <ng-content select="[uiToolbar]" />
+  @if (searchable()) {
+    <input
+      type="search"
+      [attr.aria-label]="'Search ' + label()"
+      placeholder="Search all columns"
+      [value]="query()"
+      (input)="query.set($any($event.target).value)"
+    />
+  }
+  @if (filterable()) {
+    <button
+      type="button"
+      (click)="filtersOpen.set(!filtersOpen())"
+      [attr.aria-expanded]="filtersOpen()"
+    >
+      Filters
+    </button>
+  }
+  @if (configurable()) {
+    <button type="button" (click)="panel.set(!panel())" [attr.aria-expanded]="panel()">
+      Columns
+    </button>
+  }
+  @if (transformed()) {
+    <span>{{ display().length }} of {{ rows().length }}</span>
+    <button type="button" (click)="clearView()">Clear search, filters &amp; sort</button>
+  }
+</div>
+@if (panel() && configurable()) {
+  <div class="options" role="group" aria-label="Column settings">
+    @for (col of configured(); track col.key) {
+      <div>
+        <label
+          ><input
+            type="checkbox"
+            [checked]="!col.hidden"
+            [disabled]="!col.hidden && visible().length === 1"
+            (change)="configure(col.key, { hidden: !col.hidden })"
+          />
+          {{ col.title }}</label
+        >
+        <select
+          [attr.aria-label]="'Pin ' + col.title"
+          [value]="col.pin"
+          (change)="pin(col.key, $any($event.target).value)"
+        >
+          <option value="">Unpinned</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      </div>
+    }
+    <button type="button" (click)="resetColumns()">Reset columns</button>
+  </div>
+}
+@if (filtersOpen() && filterable()) {
+  <div class="options" role="group" aria-label="Column filters">
+    @for (col of columns(); track col.key) {
+      @if (col.filterable !== false) {
+        <label
+          >{{ col.title }}
+          <input
+            type="search"
+            [value]="filters().get(col.key) ?? ''"
+            (input)="filter(col.key, $any($event.target).value)"
+        /></label>
+      }
+    }
+  </div>
+}
+<div
+  class="viewport"
+  #viewport
+  cdkScrollable
+  (scroll)="viewportScroll.emit()"
+  role="region"
+  [attr.aria-label]="label()"
+  tabindex="0"
+>
+  <table [style.width.px]="totalWidth()" [attr.aria-label]="label()">
+    <thead>
+      <tr
+        cdkDropList
+        cdkDropListOrientation="horizontal"
+        (cdkDropListDropped)="
+          $event.isPointerOverContainer && moveColumn($event.previousIndex, $event.currentIndex)
+        "
+      >
+        @if (movable()) {
+          <th [style.width.px]="grip" scope="col"><span class="sr">Move</span></th>
+        }
+        @for (col of visible(); track col.key; let i = $index) {
+          @let rank = sortIndex(col.key);
+          <th
+            scope="col"
+            cdkDrag
+            cdkDragLockAxis="x"
+            [cdkDragDisabled]="!configurable()"
+            [style.width.px]="col.width"
+            [style.left.px]="col.left"
+            [style.right.px]="col.right"
+            [class.fixed]="col.left !== null || col.right !== null"
+            [attr.aria-sort]="
+              rank === 0 ? (sorting()[rank].descending ? 'descending' : 'ascending') : null
+            "
+          >
+            <div class="heading">
+              @if (configurable()) {
+                <button
+                  type="button"
+                  class="grip"
+                  cdkDragHandle
+                  [attr.aria-label]="'Move ' + col.title + ' column'"
+                  title="Drag column or use left and right keys"
+                  (keydown.arrowleft)="moveColumn(i, i - 1)"
+                  (keydown.arrowright)="moveColumn(i, i + 1)"
+                >
+                  ⠿
+                </button>
+              }
+              <button
+                type="button"
+                class="sort"
+                [disabled]="col.sortable === false"
+                (click)="sort(col.key, $event)"
+                [title]="
+                  col.sortable === false
+                    ? col.title
+                    : 'Sort by ' + col.title + '. Shift-click to add another column.'
+                "
+              >
+                @if (headerTemplate()) {
+                  <ng-container
+                    [ngTemplateOutlet]="headerTemplate()"
+                    [ngTemplateOutletContext]="{ $implicit: col }"
+                  />
+                } @else {
+                  {{ col.title }}
+                }
+                @if (rank >= 0) {
+                  <b
+                    >{{ sorting()[rank].descending ? '↓' : '↑'
+                    }}{{ sorting().length > 1 ? rank + 1 : '' }}</b
+                  >
+                }
+              </button>
+              @if (configurable()) {
+                <button
+                  type="button"
+                  class="size"
+                  [attr.aria-label]="'Resize ' + col.title"
+                  title="Drag or use arrow keys to resize. Double-click or press Enter to fit."
+                  (keydown)="sizeKey($event, col.key, col.width)"
+                  (keydown.enter)="fit(i)"
+                  (dblclick)="fit(i)"
+                  (pointerdown)="startResize($event, col.key, col.width)"
+                ></button>
+              }
+            </div>
+          </th>
+        }
+      </tr>
+    </thead>
+    <tbody cdkDropList (cdkDropListDropped)="drop($event)">
+      @for (row of display(); track rowKey()(row)) {
+        @let canMove = !transformed() && movable()?.(row);
+        <tr
+          cdkDrag
+          cdkDragLockAxis="y"
+          [cdkDragDisabled]="!canMove"
+          (cdkDragStarted)="begin()"
+          cdkDragPreviewContainer="parent"
+        >
+          @if (movable()) {
+            <td class="handle">
+              @if (canMove) {
+                <button
+                  type="button"
+                  cdkDragHandle
+                  class="grip"
+                  (keydown)="moveByKey($event, $index)"
+                  [attr.aria-label]="'Move row ' + ($index + 1) + ' with arrow keys'"
+                  title="Drag or use up and down keys"
+                >
+                  ⠿
+                </button>
+              }
+            </td>
+          }
+          @if (rowTemplate()) {
+            <ng-container
+              [ngTemplateOutlet]="rowTemplate()"
+              [ngTemplateOutletContext]="{ $implicit: row, columns: visible() }"
+            />
+          } @else {
+            @for (col of visible(); track col.key) {
+              <td
+                [style.left.px]="col.left"
+                [style.right.px]="col.right"
+                [class.fixed]="col.left !== null || col.right !== null"
+              >
+                @if (templates().get(col.key); as template) {
+                  <ng-container
+                    [ngTemplateOutlet]="template"
+                    [ngTemplateOutletContext]="{ $implicit: row, column: col }"
+                  />
+                } @else {
+                  {{ col.value(row) }}
+                }
+              </td>
+            }
+          }
+        </tr>
+      } @empty {
+        <tr>
+          <td class="empty" [attr.colspan]="visible().length + (movable() ? 1 : 0)">
+            {{ filtered() ? 'No matching rows' : empty() }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
