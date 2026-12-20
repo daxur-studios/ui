@@ -48,3 +48,5 @@ export * from './lib/gantt/availability';
 export * from './lib/gantt/connections';
 export * from './lib/gantt/edges';
 export * from './lib/gantt/gantt';
+export * from './lib/table/table-model';
+export * from './lib/table/table';

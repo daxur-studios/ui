@@ -269,3 +269,17 @@ The demo keeps hour and day views editable. Weeks and months show one count per 
 - Template inputs `barTemplate` and `rowTemplate` receive the original object. Bar templates also get visible `width`, a `preview` flag and the booleans `trimStart` and `trimEnd`. The latter follow the actual pointer handles. Draw end grips only when their flag is true. Cropped ends, previews, locked bars and narrow bars have no grips. Supply non-interactive contents inside the existing button. Keep useful labels on each bar for accessible names even when the template is empty. Tiny events have a minimum visual width of 14 px, so adjacent short events may overlap visually. Time values stay unchanged.
 - Set `laneHeight`, `sidebarWidth` and `sidebarTitle` to fit the layout. Set `--ui-gantt-height` or size the component directly. Override `--ui-gantt-grid`, `--ui-gantt-fill`, `--ui-gantt-border`, `--ui-gantt-ink`, `--ui-gantt-link`, `--ui-gantt-guide`, `--ui-gantt-range`, `--ui-gantt-preview` and `--ui-gantt-invalid` to match your palette.
 - For a different renderer import `layoutTimeline(rows, bars)`, `queryTimeline(layout.tracks, firstLane, pastLastLane, start, end)` and `proposeEdit(bar, action, delta, step, row)` directly. The layout groups and sorts the loaded data, then reuses the earliest ending lane with a min-heap. Vertical and horizontal queries use binary searches. Large overlay groups can still scan many clips if one long clip spans the entire query. Replacing an input array rebuilds the loaded layout. Keep remote data windowed.
+
+## Data table
+
+Import `UiTable` and `UiCell` from `@daxur-studios/ui`. The playground at `/table` shows a sortable leaderboard. Supply immutable rows, unique stable row keys and unique column keys.
+
+```html
+<ui--table label="Teams" [columns]="columns" [rows]="teams()" [rowKey]="identify">
+  <ng-template uiCell="score" let-team><strong>{{team.score}}</strong></ng-template>
+</ui--table>
+```
+
+Define each `UiColumn<T>` with key, title and a value accessor for search and display. Use sortValue for numeric ordering, width in pixels, pin left/right, and sortable or filterable to opt fields out. Project [uiToolbar] content, pass headerTemplate for title content, or rowTemplate for custom td cells (implicit row and named columns, consumer controls pin styling). Disable searchable, filterable and configurable for simpler tables. Click to sort, Shift-click to combine, drag headings or use the grip arrow keys, double-click resize handles or press Enter to fit. Pinning pauses on narrow screens. Set --ui-table-max-height, --ui-table-heading, --ui-table-padding and --ui-table-hover alongside standard theme tokens.
+
+For manual order supply a movable predicate and accept rowMove with row, previousIndex and currentIndex. The consumer owns validation and mutations. Disable other priority buttons using the table's transformed() signal. Search includes hidden fields. This local table renders every supplied row.

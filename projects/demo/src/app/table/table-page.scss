@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  padding: var(--ui-space);
+}
+ui--table {
+  --ui-table-max-height: 60vh;
+}
+strong {
+  color: var(--ui-accent);
+}
