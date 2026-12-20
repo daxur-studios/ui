@@ -50,3 +50,5 @@ export * from './lib/gantt/edges';
 export * from './lib/gantt/gantt';
 export * from './lib/table/table-model';
 export * from './lib/table/table';
+export * from './lib/log-viewer/log-model';
+export * from './lib/log-viewer/log-viewer';

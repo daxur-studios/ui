@@ -2,6 +2,15 @@
 // inherited public --ui-* overrides are never shadowed on their hosts.
 @use 'sass:map';
 
+$log-defaults: (
+  log-error: #ff8b88,
+  log-warning: #f8c665,
+  log-success: #6fdcb3,
+  log-metric: #c9a6ff,
+  log-font: (Cascadia Code, Consolas, monospace),
+  log-size: 13px,
+);
+
 $defaults: (
   surface: #121a23,
   surface-raised: #1c2936,
@@ -160,8 +169,8 @@ $densities: (
 );
 
 /** Resolve public tokens through Material where available, then the dark HUD defaults. */
-@mixin fallbacks {
-  @each $name, $fallback in $defaults {
+@mixin fallbacks($extra: ()) {
+  @each $name, $fallback in map.merge($defaults, $extra) {
     @if map.has-key($material, $name) {
       --_ui-#{$name}: var(--ui-#{$name}, var(--mat-sys-#{map.get($material, $name)}, #{$fallback}));
     } @else {

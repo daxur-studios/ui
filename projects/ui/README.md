@@ -283,3 +283,14 @@ Import `UiTable` and `UiCell` from `@daxur-studios/ui`. The playground at `/tabl
 Define each `UiColumn<T>` with key, title and a value accessor for search and display. Use sortValue for numeric ordering, width in pixels, pin left/right, and sortable or filterable to opt fields out. Project [uiToolbar] content, pass headerTemplate for title content, or rowTemplate for custom td cells (implicit row and named columns, consumer controls pin styling). Disable searchable, filterable and configurable for simpler tables. Click to sort, Shift-click to combine, drag headings or use the grip arrow keys, double-click resize handles or press Enter to fit. Pinning pauses on narrow screens. Set --ui-table-max-height, --ui-table-heading, --ui-table-padding and --ui-table-hover alongside standard theme tokens.
 
 For manual order supply a movable predicate and accept rowMove with row, previousIndex and currentIndex. The consumer owns validation and mutations. Disable other priority buttons using the table's transformed() signal. Search includes hidden fields. This local table renders every supplied row.
+
+## Log viewer
+
+Import `UiLogViewer` from `@daxur-studios/ui`. Give it a bounded plain-text snapshot, a source key that changes on replacement and a container with a height. Append incoming chunks to the snapshot. Set `streaming` to false for saved logs.
+
+```html
+<ui--log-viewer [text]="output()" [source]="buildId()" [streaming]="live()"
+  [fileLinks]="true" (fileOpen)="openSource($event)" />
+```
+
+Search with Enter or Shift+Enter. Scroll up to pause following, or use Pause. Follow latest clears search. Call `reveal(zeroBasedLine)` to jump to a diagnostic. Supply a `canOpen` predicate to keep non-source tokens inert. File activation emits `UiLogLocation` for consumer validation. Only HTTP(S) addresses become links. Copy uses the supplied text. Project extra buttons with `uiLogActions`. Override `classify` with a function returning `UiLogTone`. The usual theme tokens apply along with `--ui-log-error`, `--ui-log-success`, `--ui-log-warning`, `--ui-log-metric`, `--ui-log-font` and `--ui-log-size`.

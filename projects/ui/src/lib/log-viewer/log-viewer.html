@@ -1,0 +1,88 @@
+<div class="tools">
+  <label>
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="10" cy="10" r="7" />
+      <path d="m15 15 6 6" />
+    </svg>
+    <input
+      type="search"
+      placeholder="Find in log"
+      aria-label="Find in log"
+      [value]="query()"
+      (input)="find($any($event.target).value)"
+      (keydown.enter)="move(1)"
+      (keydown.shift.enter)="move(-1)"
+      (keydown.escape)="find('')"
+    />
+    @if (query()) {
+      <small aria-live="polite">{{ active() + 1 }}/{{ hits().length }}</small>
+    }
+  </label>
+  @if (query()) {
+    <button
+      type="button"
+      aria-label="Previous match"
+      [disabled]="!hits().length"
+      (click)="move(-1)"
+    >
+      ↑
+    </button>
+    <button type="button" aria-label="Next match" [disabled]="!hits().length" (click)="move(1)">
+      ↓
+    </button>
+  }
+  <span class="spacer"></span>
+  <button type="button" [attr.aria-pressed]="wrap()" (click)="wrap.set(!wrap())">↵ Wrap</button>
+  @if (streaming() && following()) {
+    <button type="button" title="Stop auto-scroll" (click)="following.set(false)">Ⅱ Pause</button>
+  } @else {
+    <button type="button" (click)="latest()">
+      {{ streaming() ? '↓ Follow latest' : '↓ End' }}
+    </button>
+  }
+  <button type="button" (click)="copy()" [disabled]="!text()" aria-live="polite">
+    {{ notice() || 'Copy log' }}
+  </button>
+  <ng-content select="[uiLogActions]" />
+</div>
+<div
+  #viewport
+  class="viewport"
+  tabindex="0"
+  role="region"
+  [attr.aria-label]="label()"
+  (scroll)="scrolled()"
+>
+  @for (row of rows(); track $index; let i = $index) {
+    <div
+      class="row"
+      [class]="row.tone"
+      [class.wrap]="wrap()"
+      [class.selected]="hit()?.row === i || jump() === i"
+    >
+      <span class="number" aria-hidden="true">{{ i + 1 }}</span>
+      <span class="line">
+        @if (hit()?.row === i) {
+          <span [textContent]="row.line.slice(0, hit()!.start)"></span
+          ><mark [textContent]="row.line.slice(hit()!.start, hit()!.end)"></mark
+          ><span [textContent]="row.line.slice(hit()!.end)"></span>
+        } @else {
+          @for (part of row.tokens; track $index) {
+            @if (part.href) {
+              <a [href]="part.href" target="_blank" rel="noopener noreferrer">{{ part.text }}</a>
+            } @else if (part.location && fileLinks() && canOpen()(part.location)) {
+              <button
+                type="button"
+                class="path"
+                (click)="fileOpen.emit(part.location)"
+                [textContent]="part.text"
+              ></button>
+            } @else {
+              <span [class.metric]="part.metric" [class.file]="part.location">{{ part.text }}</span>
+            }
+          }
+        }
+      </span>
+    </div>
+  }
+</div>
