@@ -1,8 +1,9 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "rootDir": "..",
     "outDir": "../../out-tsc/spec",
-    "types": [],
+    "types": ["node"],
     "paths": {
       "@daxur-studios/ui": ["../ui/src/public-api.ts"]
     }
