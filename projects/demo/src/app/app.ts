@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
 import { UiThemePickerComponent } from '@daxur-studios/ui';
 
@@ -7,6 +7,7 @@ import { UiThemePickerComponent } from '@daxur-studios/ui';
   selector: 'demo-root',
   imports: [RouterOutlet, UiThemePickerComponent],
   templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.scss',
 })
 export class App {}

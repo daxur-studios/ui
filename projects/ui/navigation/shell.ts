@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, input, ChangeDetectionStrategy } from '@angular/core';
 import {
   PortalRegistryService,
   PortalWidgetSlotDirective,
@@ -11,6 +11,7 @@ import {
   imports: [PortalWidgetSlotDirective, PortalOutletComponent],
   providers: [PortalRegistryService],
   templateUrl: './shell.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './shell.scss',
 })
 export class UiNavigationShell {

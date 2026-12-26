@@ -1,5 +1,12 @@
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
-import { Component, inject, provideZonelessChangeDetection, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  inject,
+  provideZonelessChangeDetection,
+  signal,
+  viewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ITriggerConfig, PopupDirective, PopupService } from '@daxur-studios/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -24,6 +31,7 @@ const CLICK: ITriggerConfig = {
 
 @Component({
   imports: [PopupDirective],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `
     <button
       id="trigger"
@@ -56,7 +64,10 @@ interface IRig {
 }
 
 function setup(config: ITriggerConfig = HOVER): IRig {
-  TestBed.configureTestingModule({ imports: [HostComponent], providers: [provideZonelessChangeDetection()] });
+  TestBed.configureTestingModule({
+    imports: [HostComponent],
+    providers: [provideZonelessChangeDetection()],
+  });
   const fixture = TestBed.createComponent(HostComponent);
   fixture.componentInstance.config = config;
   fixture.detectChanges();
@@ -130,7 +141,9 @@ describe('PopupDirective', () => {
       fire(popupPane(), 'mouseenter');
       const child = openChildOverlay(host);
 
-      fire(popupPane(), 'mouseleave', { relatedTarget: child.overlayElement.querySelector('#child') });
+      fire(popupPane(), 'mouseleave', {
+        relatedTarget: child.overlayElement.querySelector('#child'),
+      });
       await tick(1000);
       expect(body()).not.toBeNull();
       child.dispose();
@@ -284,7 +297,8 @@ describe('PopupDirective', () => {
       host.popup().hide(true);
       await tick();
 
-      const count = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(([type]) => type === 'click').length;
+      const count = (spy: { mock: { calls: unknown[][] } }) =>
+        spy.mock.calls.filter(([type]) => type === 'click').length;
       expect(count(added)).toBeGreaterThan(0);
       expect(count(removed)).toBe(count(added));
     });

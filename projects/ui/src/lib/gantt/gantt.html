@@ -135,7 +135,7 @@
             <path [attr.d]="p.d" [class.attention]="p.link.attention" />
           }
         </svg>
-        @let snapTime = preview()?.snapTime;
+        @let snapTime = $safeNavigationMigration(preview()?.snapTime);
         @if (snapTime != null) {
           <i class="magnet" [style.left.px]="x(snapTime)"></i>
         }

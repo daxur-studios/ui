@@ -1,10 +1,11 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { UiThemePickerComponent, UiThemeService, UI_THEME_STORAGE_KEY } from '@daxur-studios/ui';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 @Component({
   imports: [UiThemePickerComponent],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<ui--theme-picker />`,
 })
 class ThemePickerHostComponent {}

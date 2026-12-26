@@ -7,12 +7,18 @@ import {
   input,
   viewChild,
   booleanAttribute,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { PortalOutletComponent } from '@daxur-studios/portal-layout';
 import { overflowIndices } from './fit';
 
 /** One live control or inseparable group. Keep intrinsic size available even in closed overflow. */
-@Component({ selector: 'ui-tool', templateUrl: './tool.html', styleUrl: './tool.scss' })
+@Component({
+  selector: 'ui-tool',
+  templateUrl: './tool.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './tool.scss',
+})
 export class UiTool {
   readonly element = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   readonly priority = input(0);
@@ -25,6 +31,7 @@ export class UiTool {
   imports: [PortalOutletComponent],
   templateUrl: './toolbar.html',
   styleUrl: './toolbar.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     '[attr.data-overflow]': 'overflow()',
     '[class.vertical]': 'vertical()',

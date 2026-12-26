@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { SliderComponent } from '@daxur-studios/ui';
@@ -20,6 +20,7 @@ class ResizeObserverStub {
 /** Host that binds one slider to a reactive form control and records commit events. */
 @Component({
   imports: [SliderComponent, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<ui--slider
     label="Exposure"
     [formControl]="control"

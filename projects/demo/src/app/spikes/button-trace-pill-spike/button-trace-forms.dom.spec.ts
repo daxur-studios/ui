@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ButtonTraceComponent } from '@daxur-studios/ui';
@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 @Component({
   imports: [ButtonTraceComponent, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<ui--button-trace
     label="Uplink"
     toggle

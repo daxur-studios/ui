@@ -10,6 +10,7 @@ import {
   signal,
   TemplateRef,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { UiSidebar } from './sidebar';
 
@@ -45,6 +46,7 @@ function pathTo(nodes: readonly UiDestination[], id: string): UiDestination[] {
   imports: [NgTemplateOutlet],
   templateUrl: './navigation.html',
   styleUrl: './navigation.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: { '[class.rail]': 'rail()' },
 })
 export class UiNavigation {

@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { UiGameSurface, UiGameSwitch, UiGameLevel } from '@daxur-studios/ui';
@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 /** Exercise the public controls independent of the demo and its storage. */
 @Component({
   imports: [ReactiveFormsModule, UiGameLevel, UiGameSwitch, UiGameSurface],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './test-controls.html',
 })
 class TestControls {

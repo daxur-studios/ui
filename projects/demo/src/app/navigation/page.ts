@@ -6,6 +6,7 @@ import {
   signal,
   viewChild,
   ElementRef,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -97,6 +98,7 @@ const DESTINATIONS: UiDestination[] = [
     PortalFlowWidgetDirective,
   ],
   templateUrl: './page.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './page.scss',
 })
 export class NavigationPage {

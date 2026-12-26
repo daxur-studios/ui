@@ -229,7 +229,7 @@
 <ng-template #member let-person>
   @if (reviewLeg()) {
     @let option = candidates().get(person.id);
-    @let reason = option?.reason;
+    @let reason = $safeNavigationMigration(option?.reason);
     <button
       class="candidate"
       [attr.data-person]="person.id"

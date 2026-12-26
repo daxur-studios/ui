@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { UiTable, UiCell, type UiColumn, type UiRowMove } from '@daxur-studios/ui';
 
 const TEAMS = ['Kestrel', 'Pioneer', 'Meridian', 'Altair'];
@@ -16,6 +16,7 @@ interface Team {
 @Component({
   imports: [UiTable, UiCell],
   templateUrl: './table-page.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './table-page.scss',
 })
 export class TablePage {

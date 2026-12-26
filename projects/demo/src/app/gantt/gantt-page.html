@@ -272,7 +272,7 @@
           @if (grid()) {
             <demo-flight-grid
               [bookings]="gridBars()"
-              [gaps]="rotations()?.gaps"
+              [gaps]="$safeNavigationMigration(rotations()?.gaps)"
               [selected]="chosen()"
               [current]="cursor()"
               [lens]="lens()"
@@ -499,7 +499,7 @@
       let-left="trimStart"
       let-right="trimEnd"
     >
-      @let clash = assessment()?.clashes?.has(item.id);
+      @let clash = $safeNavigationMigration(assessment()?.clashes?.has(item.id));
       @if (!operational() && !overview() && !preview && item.kind === 'leg') {
         <demo-leg-shell
           [class.current]="item.id === cursor() || clash"
@@ -508,7 +508,9 @@
           [width]="width"
           [time]="time()"
           [attention]="
-            scheduleRotations()?.gaps?.has(item.id) ? 'GAP' : handlingFor(item.id)?.[0]?.flag
+            scheduleRotations()?.gaps?.has(item.id)
+              ? 'GAP'
+              : $safeNavigationMigration(handlingFor(item.id)?.[0]?.flag)
           "
           [trimStart]="left"
           [trimEnd]="right"

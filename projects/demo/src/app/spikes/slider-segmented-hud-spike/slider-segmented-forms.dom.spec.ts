@@ -1,4 +1,4 @@
-import { Component, provideZonelessChangeDetection } from '@angular/core';
+import { Component, provideZonelessChangeDetection, ChangeDetectionStrategy } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { SliderSegmentedComponent } from '@daxur-studios/ui';
@@ -15,6 +15,7 @@ class ResizeObserverStub {
 
 @Component({
   imports: [SliderSegmentedComponent, ReactiveFormsModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   template: `<ui--slider-segmented
     label="Reactor"
     [formControl]="control"

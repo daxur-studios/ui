@@ -12,6 +12,7 @@ import {
   model,
   signal,
   viewChild,
+  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
   PortalOutletComponent,
@@ -38,6 +39,7 @@ const MAX_WIDTH = 480;
   imports: [PortalOutletComponent, PortalWidgetSlotDirective, PortalReservationDirective],
   templateUrl: './sidebar.html',
   styleUrl: './sidebar.scss',
+  changeDetection: ChangeDetectionStrategy.Eager,
   host: {
     '[class.end]': "edge()==='end'",
     '[class.right]': "edge()==='right'",
