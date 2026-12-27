@@ -95,6 +95,7 @@
             "buildTarget": "demo:build:development",
             "tsConfig": "projects/demo/tsconfig.spec.json",
             "runner": "vitest",
+            "runnerConfig": "vitest.browser.config.mts",
             "include": ["**/*.dom.spec.ts"]
           }
         }

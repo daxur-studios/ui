@@ -2,7 +2,7 @@
 type: Index
 title: Work Log Index
 description: Index of monthly logs for standalone agent repository work in @daxur-studios/ui.
-timestamp: 2026-10-22T00:00:00Z
+timestamp: 2026-12-27T00:00:00Z
 tags: [documentation, agents, work-log, index]
 ---
 
@@ -10,4 +10,4 @@ tags: [documentation, agents, work-log, index]
 
 - [Work Log Guide](/docs/work-log/README.md) — when to use a monthly work log and how to record standalone work.
 
-Monthly files are added here as they are created.
+- [December 2026](2026-12.md)
