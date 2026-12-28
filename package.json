@@ -45,7 +45,7 @@
     "@angular/cli": "22.3.2",
     "@angular/compiler-cli": "22.3.4",
     "@angular/router": "22.3.4",
-    "@daxur-studios/stop-motion-ui": "file:ignore/packages/daxur-studios-stop-motion-ui-0.6.0.tgz",
+    "@daxur-studios/stop-motion-ui": "file:ignore/packages/daxur-studios-stop-motion-ui-0.8.0-664ad8320af6.tgz",
     "@playwright/test": "^1.64.1",
     "@types/node": "^22.20.5",
     "browser-image-compression": "^2.0.2",
