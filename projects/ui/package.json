@@ -11,11 +11,11 @@
     "url": "git+https://github.com/daxur-studios/ui.git"
   },
   "peerDependencies": {
-    "@angular/cdk": "^20.0.0",
-    "@angular/common": "^20.3.0",
-    "@angular/core": "^20.3.0",
-    "@angular/forms": "^20.3.0",
-    "@daxur-studios/portal-layout": "0.0.1"
+    "@angular/cdk": "^22.0.0",
+    "@angular/common": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@daxur-studios/portal-layout": "^0.1.0"
   },
   "dependencies": {
     "tslib": "^2.3.0"

@@ -4,7 +4,7 @@ Reusable UI components, primitives, and styling tokens for Daxur Studios.
 
 ## App navigation
 
-Use the secondary entry point `@daxur-studios/ui/navigation` with `@daxur-studios/portal-layout` 0.0.1. The primary entry point has no Portal Layout import. Import only the standalone Angular components used in your template.
+Use the secondary entry point `@daxur-studios/ui/navigation` with `@daxur-studios/portal-layout` 0.1.0. The primary entry point has no Portal Layout import. Import only the standalone Angular components used in your template.
 
 ```html
 <ui-navigation-shell scope="studio">

@@ -8,7 +8,7 @@
     "ng": "ng",
     "build": "ng build ui",
     "build:ui": "ng build ui --configuration production",
-    "pack:ui": "npm run build:ui && node -e \"require('node:fs').mkdirSync('ignore/packages',{recursive:true})\" && npm pack ./dist/ui --pack-destination ./ignore/packages",
+    "pack:ui": "pnpm run build:ui && node -e \"require('node:fs').mkdirSync('ignore/packages',{recursive:true})\" && npm pack ./dist/ui --pack-destination ./ignore/packages",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:dom": "ng test demo --watch=false",
@@ -54,6 +54,6 @@
     "prettier": "^3.5.0",
     "typescript": "6.0.3",
     "vitest": "4.1.12",
-    "@daxur-studios/portal-layout": "file:ignore/packages/daxur-studios-portal-layout-0.1.0.tgz"
+    "@daxur-studios/portal-layout": "file:ignore/packages/daxur-studios-portal-layout-0.1.0-6912cc8acbcd.tgz"
   }
 }
