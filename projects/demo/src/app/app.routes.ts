@@ -102,6 +102,11 @@ export const routes: Routes = [
       import('./fixtures/blank/blank-fixture.component').then((m) => m.BlankFixtureComponent),
   },
   {
+    path: 'dock-panel',
+    title: 'Dockable Panel',
+    loadComponent: () => import('./dock-panel/dock-panel-page').then((m) => m.DockPanelPage),
+  },
+  {
     path: 'catalog',
     loadComponent: () => import('./catalog/catalog-page').then((m) => m.CatalogPage),
   },
